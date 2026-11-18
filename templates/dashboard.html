@@ -1,0 +1,525 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>QueueLess - Staff Dashboard</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            margin: 0;
+            padding: 20px;
+            color: #1e293b;
+        }
+
+        .container {
+            max-width: 1450px;
+            margin: auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            color: #1d4ed8;
+        }
+
+        .subtitle {
+            margin: 0;
+            color: #64748b;
+        }
+
+        .logout-btn {
+            background: #dc2626;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .dashboard-layout {
+            display: grid;
+            grid-template-columns:
+                minmax(0, 3fr) minmax(0, 2fr);
+            gap: 22px;
+            align-items: start;
+        }
+
+        .waiting-side {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0;
+        }
+
+        .meal-box,
+        .completed-box {
+            background: white;
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow:
+                0 4px 15px rgba(0, 0, 0, 0.06);
+            min-width: 0;
+        }
+
+        .completed-box {
+            border-top: 4px solid #16a34a;
+        }
+
+        .meal-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .meal-heading h2 {
+            margin: 0;
+            font-size: 21px;
+        }
+
+        .count {
+            background: #dbeafe;
+            color: #1d4ed8;
+            padding: 7px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .completed-count {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 440px;
+        }
+
+        th,
+        td {
+            padding: 12px 9px;
+            text-align: left;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        th {
+            background: #eff6ff;
+            color: #334155;
+        }
+
+        .completed-box th {
+            background: #f0fdf4;
+        }
+
+        .teacher {
+            color: #7c3aed;
+            font-weight: bold;
+        }
+
+        .position {
+            font-weight: bold;
+            color: #1d4ed8;
+        }
+
+        .complete-btn {
+            background: #16a34a;
+            color: white;
+            border: none;
+            padding: 9px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .complete-btn:hover {
+            background: #15803d;
+        }
+
+        .complete-btn:disabled {
+            background: #94a3b8;
+            cursor: default;
+        }
+
+        .completed-status {
+            color: #16a34a;
+            font-weight: bold;
+        }
+
+        .empty {
+            background: #f8fafc;
+            padding: 22px;
+            border-radius: 10px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .refresh-indicator {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 8px;
+        }
+
+        @media (max-width: 850px) {
+            .dashboard-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 12px;
+            }
+
+            .meal-box,
+            .completed-box {
+                padding: 14px;
+            }
+
+            .meal-heading h2 {
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <!-- DASHBOARD HEADER -->
+
+        <div class="header">
+
+            <div>
+                <h1>QueueLess Dashboard</h1>
+
+                <p class="subtitle">
+                    Smart Mess Queue Management
+                </p>
+
+                <p class="refresh-indicator">
+                    Live dashboard - refreshes every 5 seconds
+                </p>
+            </div>
+
+            <form action="{{ url_for('staff_logout') }}"
+                  method="POST">
+
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}">
+
+                <button
+                    class="logout-btn"
+                    type="submit">
+                    Logout
+                </button>
+
+            </form>
+
+        </div>
+
+        <!-- COMPLETED REGISTRATIONS -->
+
+        {% set completed_registrations = (
+            registrations
+            | selectattr("status", "equalto", "Completed")
+            | list
+        ) %}
+
+        <div class="dashboard-layout">
+
+            <!-- LEFT: WAITING MEAL QUEUES -->
+
+            <div class="waiting-side">
+
+                {% for meal_name in [
+                    "Breakfast",
+                    "Lunch",
+                    "Dinner"
+                ] %}
+
+                    {% set waiting_registrations = (
+                        registrations
+                        | selectattr("meal", "equalto", meal_name)
+                        | selectattr("status", "equalto", "Waiting")
+                        | list
+                    ) %}
+
+                    <section class="meal-box">
+
+                        <div class="meal-heading">
+
+                            <h2>
+                                {% if meal_name == "Breakfast" %}
+                                    ☕ Breakfast Queue
+                                {% elif meal_name == "Lunch" %}
+                                    🍽️ Lunch Queue
+                                {% else %}
+                                    🌙 Dinner Queue
+                                {% endif %}
+                            </h2>
+
+                            <span class="count">
+                                {{ waiting_registrations | length }}
+                                Waiting
+                            </span>
+
+                        </div>
+
+                        {% if waiting_registrations %}
+
+                            <div class="table-wrapper">
+
+                                <table>
+
+                                    <thead>
+                                        <tr>
+                                            <th>Position</th>
+                                            <th>Token</th>
+                                            <th>Name</th>
+                                            <th>Category</th>
+                                            <th>Action</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+
+                                        {% for person in waiting_registrations %}
+
+                                            <tr>
+
+                                                <td class="position">
+                                                    {{ loop.index }}
+                                                </td>
+
+                                                <td>
+                                                    {{ person["token"] }}
+                                                </td>
+
+                                                <td>
+                                                    {{ person["name"] }}
+                                                </td>
+
+                                                <td>
+
+                                                    {% if person["category"] == "Teacher" %}
+
+                                                        <span class="teacher">
+                                                            Teacher
+                                                        </span>
+
+                                                    {% else %}
+
+                                                        Student
+
+                                                    {% endif %}
+
+                                                </td>
+
+                                                <td>
+
+                                                    <form
+                                                        action="{{ url_for('complete', registration_id=person['id']) }}"
+                                                        method="POST">
+
+                                                        <input
+                                                            type="hidden"
+                                                            name="csrf_token"
+                                                            value="{{ csrf_token() }}">
+
+                                                        <button
+                                                            class="complete-btn"
+                                                            type="submit">
+                                                            Complete
+                                                        </button>
+
+                                                    </form>
+
+                                                </td>
+
+                                            </tr>
+
+                                        {% endfor %}
+
+                                    </tbody>
+
+                                </table>
+
+                            </div>
+
+                        {% else %}
+
+                            <div class="empty">
+                                No waiting tokens for
+                                {{ meal_name }}.
+                            </div>
+
+                        {% endif %}
+
+                    </section>
+
+                {% endfor %}
+
+            </div>
+
+            <!-- RIGHT: COMPLETED TOKENS -->
+
+            <section class="completed-box">
+
+                <div class="meal-heading">
+
+                    <h2>
+                        ✅ Completed Tokens
+                    </h2>
+
+                    <span class="count completed-count">
+                        {{ completed_registrations | length }}
+                        Completed
+                    </span>
+
+                </div>
+
+                {% if completed_registrations %}
+
+                    <div class="table-wrapper">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Token</th>
+                                    <th>Name</th>
+                                    <th>Meal</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                {% for person in completed_registrations %}
+
+                                    <tr>
+
+                                        <td>
+                                            {{ person["token"] }}
+                                        </td>
+
+                                        <td>
+                                            {{ person["name"] }}
+                                        </td>
+
+                                        <td>
+                                            {{ person["meal"] }}
+                                        </td>
+
+                                        <td>
+                                            <span class="completed-status">
+                                                ✓ Done
+                                            </span>
+                                        </td>
+
+                                    </tr>
+
+                                {% endfor %}
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                {% else %}
+
+                    <div class="empty">
+                        No completed tokens yet.
+                    </div>
+
+                {% endif %}
+
+            </section>
+
+        </div>
+
+    </div>
+
+    <!-- AUTOMATIC DASHBOARD REFRESH -->
+
+    <script>
+        "use strict";
+
+        // Prevent refreshing while a form is submitting.
+
+        let formSubmitting = false;
+
+        const dashboardForms =
+            document.querySelectorAll("form");
+
+        dashboardForms.forEach(function (form) {
+
+            form.addEventListener(
+                "submit",
+                function () {
+
+                    formSubmitting = true;
+
+                    const button =
+                        form.querySelector(
+                            'button[type="submit"]'
+                        );
+
+                    if (button) {
+                        button.disabled = true;
+                    }
+
+                }
+            );
+
+        });
+
+        // Refresh every 5 seconds when tab is visible.
+
+        setInterval(function () {
+
+            if (
+                !document.hidden &&
+                !formSubmitting
+            ) {
+                window.location.reload();
+            }
+
+        }, 5000);
+    </script>
+
+</body>
+
+</html>

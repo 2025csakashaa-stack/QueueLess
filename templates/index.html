@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>QueueLess - Smart Mess Queue</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        /* QR Code Section */
+
+        .qr-section {
+            background: white;
+            max-width: 420px;
+            margin: 35px auto;
+            padding: 25px 20px;
+            border-radius: 16px;
+            text-align: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+        }
+
+        .qr-section h2 {
+            color: #174ea6;
+            margin-bottom: 12px;
+        }
+
+        .qr-section p {
+            color: #475569;
+            line-height: 1.6;
+        }
+
+        .qr-image {
+            display: block;
+            width: 240px;
+            height: 240px;
+            max-width: 100%;
+            margin: 20px auto;
+            background: white;
+            padding: 10px;
+            border-radius: 12px;
+        }
+
+        .qr-instruction {
+            font-size: 14px;
+            color: #64748b;
+            margin-top: 10px;
+        }
+
+        .qr-note {
+            font-size: 13px;
+            color: #64748b;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 480px) {
+            .qr-section {
+                margin: 25px 12px;
+                padding: 20px 15px;
+            }
+
+            .qr-image {
+                width: 220px;
+                height: 220px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>QueueLess</h1>
+        <p>Smart Mess Queue &amp; Priority Token Management System</p>
+    </header>
+
+    <main>
+
+        <!-- Welcome Section -->
+
+        <h2>Welcome to QueueLess!</h2>
+
+        <p>
+            Skip the long queues.
+            Register for your meal and get your token online.
+        </p>
+
+        <a href="{{ url_for('register') }}" class="btn">
+            Get Your Token
+        </a>
+
+
+        <!-- QR Code Registration Section -->
+
+        <section class="qr-section">
+
+            <h2>Scan QR Code to Register</h2>
+
+            <p>
+                Scan the QR code below using your phone camera
+                to register for your meal and receive your
+                QueueLess token instantly.
+            </p>
+
+            <img
+                src="{{ url_for('registration_qr') }}"
+                alt="QueueLess Registration QR Code"
+                class="qr-image"
+                width="240"
+                height="240"
+            >
+
+            <p class="qr-instruction">
+                Open your phone camera and point it at
+                the QR code.
+            </p>
+
+            <p class="qr-note">
+                The QR code opens the QueueLess
+                registration page directly.
+            </p>
+
+        </section>
+
+    </main>
+
+    <footer>
+        <p>QueueLess - Making Mess Queues Smarter</p>
+    </footer>
+
+</body>
+</html>

@@ -1,0 +1,1361 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="csrf-token"
+          content="{{ csrf_token() }}">
+
+    <meta name="referrer"
+          content="no-referrer">
+
+    <title>QueueLess - Meal Registration</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f1f5f9;
+            font-family: Arial, sans-serif;
+            margin: 0;
+            color: #1e293b;
+        }
+
+        .registration-card {
+            max-width: 500px;
+            margin: 35px auto;
+            padding: 26px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .registration-card h2 {
+            color: #174ea6;
+            margin-bottom: 12px;
+        }
+
+        .registration-card label {
+            display: block;
+            margin-top: 18px;
+            margin-bottom: 7px;
+            font-weight: bold;
+            color: #334155;
+        }
+
+        .registration-card input,
+        .registration-card select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .registration-card button {
+            width: 100%;
+            margin-top: 20px;
+            padding: 13px;
+            border: none;
+            border-radius: 8px;
+            background: #174ea6;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .registration-card button:hover {
+            background: #123d83;
+        }
+
+        .registration-card button:disabled {
+            background: #64748b;
+            cursor: default;
+        }
+
+        .teacher-code-field {
+            display: none;
+        }
+
+        .token-box {
+            text-align: center;
+            padding: 12px 0;
+        }
+
+        .token-number {
+            font-size: 44px;
+            font-weight: bold;
+            color: #174ea6;
+            margin: 20px 0;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 10px 16px;
+            border-radius: 20px;
+            background: #fef3c7;
+            color: #92400e;
+            font-weight: bold;
+        }
+
+        .status.completed {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .message {
+            margin-top: 15px;
+            color: #475569;
+            line-height: 1.6;
+        }
+
+        .secondary-link {
+            display: block;
+            margin-top: 25px;
+            text-align: center;
+        }
+
+        .notification-message {
+            font-size: 14px;
+            margin-top: 12px;
+            color: #475569;
+            overflow-wrap: anywhere;
+        }
+
+        .tracking-section {
+            margin-top: 24px;
+            padding: 18px;
+            border: 1px solid #bfdbfe;
+            border-radius: 12px;
+            background: #eff6ff;
+            text-align: center;
+        }
+
+        .tracking-section h3 {
+            margin: 0 0 8px;
+            color: #174ea6;
+            font-size: 17px;
+        }
+
+        .tracking-section p {
+            font-size: 14px;
+            line-height: 1.5;
+            color: #475569;
+        }
+
+        .tracking-url {
+            width: 100%;
+            margin-top: 10px;
+            padding: 11px;
+            border: 1px solid #bfdbfe;
+            border-radius: 8px;
+            background: white;
+            color: #334155;
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
+        .registration-card .copy-link-button {
+            margin-top: 12px;
+            background: #0f766e;
+        }
+
+        .registration-card .copy-link-button:hover {
+            background: #115e59;
+        }
+
+        .copy-message {
+            min-height: 20px;
+            margin-top: 10px;
+            font-size: 14px;
+            color: #065f46;
+            overflow-wrap: anywhere;
+        }
+
+        .screen-navigation {
+            display: flex;
+            gap: 10px;
+            margin: 22px 0 12px;
+        }
+
+        .registration-card .screen-tab {
+            flex: 1;
+            width: auto;
+            margin: 0;
+            background: #e2e8f0;
+            color: #334155;
+            padding: 11px 8px;
+            font-size: 14px;
+        }
+
+        .registration-card .screen-tab.active {
+            background: #174ea6;
+            color: white;
+        }
+
+        .swipe-area {
+            touch-action: pan-y;
+            user-select: none;
+        }
+
+        .swipe-screen {
+            display: none;
+        }
+
+        .swipe-screen.active {
+            display: block;
+        }
+
+        .queue-panel {
+            background: #eff6ff;
+            border-radius: 14px;
+            padding: 28px 16px;
+            text-align: center;
+            margin-top: 16px;
+        }
+
+        .queue-label {
+            color: #475569;
+            font-size: 15px;
+            font-weight: bold;
+        }
+
+        .people-count {
+            font-size: 68px;
+            font-weight: bold;
+            color: #174ea6;
+            margin: 12px 0;
+        }
+
+        .queue-position-text {
+            color: #334155;
+            font-size: 17px;
+            font-weight: bold;
+        }
+
+        .queue-update {
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 18px;
+        }
+
+        .queue-alert {
+            background: #fef3c7;
+            color: #92400e;
+            border-radius: 10px;
+            padding: 13px;
+            margin-top: 18px;
+            font-weight: bold;
+            line-height: 1.5;
+        }
+
+        .queue-alert[hidden] {
+            display: none;
+        }
+
+        .queue-alert.first {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .queue-alert.second {
+            background: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        .queue-alert.third {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .swipe-hint {
+            text-align: center;
+            color: #64748b;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+
+        @media (max-width: 600px) {
+            .registration-card {
+                margin: 18px 12px;
+                padding: 20px;
+            }
+
+            .token-number {
+                font-size: 38px;
+            }
+
+            .people-count {
+                font-size: 60px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>QueueLess</h1>
+        <p>Smart Mess Queue and Token Management</p>
+    </header>
+
+    <main>
+        <div class="registration-card">
+
+            {% if token %}
+
+            <!-- TOKEN TRACKING PAGE -->
+
+            <h2 style="text-align: center;">
+                Your QueueLess Token
+            </h2>
+
+            <p style="text-align: center;">
+                Welcome, <strong>{{ name }}</strong>!
+            </p>
+
+            <div class="screen-navigation">
+
+                <button type="button"
+                        class="screen-tab active"
+                        id="token-tab"
+                        aria-pressed="true">
+                    My Token
+                </button>
+
+                <button type="button"
+                        class="screen-tab"
+                        id="queue-tab"
+                        aria-pressed="false">
+                    Queue Position
+                </button>
+
+            </div>
+
+            <div class="swipe-area"
+                 id="swipe-area">
+
+                <!-- SCREEN 1: MY TOKEN -->
+
+                <section class="swipe-screen active"
+                         id="token-screen">
+
+                    <div class="token-box">
+
+                        <p>Your meal token is:</p>
+
+                        <div class="token-number">
+                            {{ token }}
+                        </div>
+
+                        <p>
+                            Current status:
+                            <span id="token-status"
+                                  class="status">
+                                Waiting
+                            </span>
+                        </p>
+
+                        <p class="message">
+                            Enable notifications to receive
+                            alerts when you reach the 3rd,
+                            2nd and 1st queue positions,
+                            and after you are served.
+                        </p>
+
+                        <button type="button"
+                                id="enable-notifications">
+                            Enable Notifications
+                        </button>
+
+                        <p id="notification-message"
+                           class="notification-message"
+                           aria-live="polite"></p>
+
+                    </div>
+
+                </section>
+
+                <!-- SCREEN 2: QUEUE POSITION -->
+
+                <section class="swipe-screen"
+                         id="queue-screen">
+
+                    <div class="queue-panel">
+
+                        <p class="queue-label">
+                            PEOPLE AHEAD OF YOU
+                        </p>
+
+                        <div class="people-count"
+                             id="people-ahead">
+                            --
+                        </div>
+
+                        <p class="queue-position-text"
+                           id="queue-position-text">
+                            Checking your position...
+                        </p>
+
+                        <p class="queue-update"
+                           id="queue-update">
+                            Updates automatically
+                            every 5 seconds
+                        </p>
+
+                    </div>
+
+                    <div class="queue-alert"
+                         id="queue-alert"
+                         role="status"
+                         aria-live="polite"
+                         hidden>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <p class="swipe-hint">
+                Swipe left or right to switch screens.
+            </p>
+
+            <!-- SECURE PERSONAL TRACKING LINK -->
+
+            <div class="tracking-section">
+
+                <h3>Save Your Tracking Link</h3>
+
+                <p>
+                    Copy this private link to reopen
+                    your token and check your queue
+                    position later.
+                </p>
+
+                <p>
+                    <strong>
+                        Do not share this link with
+                        other students.
+                    </strong>
+                </p>
+
+                <input type="text"
+                       class="tracking-url"
+                       id="tracking-url"
+                       readonly
+                       aria-label="Your private tracking link">
+
+                <button type="button"
+                        class="copy-link-button"
+                        id="copy-tracking-link">
+                    Copy Tracking Link
+                </button>
+
+                <p class="copy-message"
+                   id="copy-message"
+                   aria-live="polite"></p>
+
+            </div>
+
+            <a href="{{ url_for('register') }}"
+               class="secondary-link">
+                Register Another Token
+            </a>
+
+            {% else %}
+
+            <!-- REGISTRATION FORM -->
+
+            <h2>Meal Registration</h2>
+
+            <p>
+                Enter your details to receive a meal token.
+            </p>
+
+            <form action="{{ url_for('register') }}"
+                  method="POST">
+
+                <input type="hidden"
+                       name="csrf_token"
+                       value="{{ csrf_token() }}">
+
+                <label for="name">Full Name</label>
+
+                <input type="text"
+                       id="name"
+                       name="name"
+                       placeholder="Enter your full name"
+                       maxlength="100"
+                       required>
+
+                <label for="category">Category</label>
+
+                <select id="category"
+                        name="category"
+                        required>
+
+                    <option value="">
+                        Select Category
+                    </option>
+
+                    <option value="Student">
+                        Student
+                    </option>
+
+                    <option value="Teacher">
+                        Teacher
+                    </option>
+
+                </select>
+
+                <div id="teacher-code-field"
+                     class="teacher-code-field">
+
+                    <label for="teacher_code">
+                        Teacher Verification Code
+                    </label>
+
+                    <input type="password"
+                           id="teacher_code"
+                           name="teacher_code"
+                           placeholder="Enter teacher code"
+                           autocomplete="off">
+
+                </div>
+
+                <label for="meal">Meal</label>
+
+                <select id="meal"
+                        name="meal"
+                        required>
+
+                    <option value="">
+                        Select Meal
+                    </option>
+
+                    <option value="Breakfast">
+                        Breakfast
+                    </option>
+
+                    <option value="Lunch">
+                        Lunch
+                    </option>
+
+                    <option value="Dinner">
+                        Dinner
+                    </option>
+
+                </select>
+
+                <button type="submit">
+                    Generate Token
+                </button>
+
+            </form>
+
+            {% endif %}
+
+            <a href="{{ url_for('home') }}"
+               class="secondary-link">
+                Back to Home
+            </a>
+
+        </div>
+    </main>
+
+    <footer>
+        <p>
+            QueueLess - Making Mess Queues Smarter
+        </p>
+    </footer>
+
+    <!-- JINJA DATA OUTSIDE JAVASCRIPT -->
+
+    <div id="queue-data"
+         data-token="{{ token | default('', true) }}"
+         data-secret="{{ tracking_secret | default('', true) }}"
+         hidden></div>
+
+    <script>
+        "use strict";
+
+        // =====================================
+        // TEACHER VERIFICATION FIELD
+        // =====================================
+
+        const categorySelect =
+            document.getElementById("category");
+
+        const teacherCodeField =
+            document.getElementById(
+                "teacher-code-field"
+            );
+
+        const teacherCodeInput =
+            document.getElementById(
+                "teacher_code"
+            );
+
+        if (
+            categorySelect &&
+            teacherCodeField &&
+            teacherCodeInput
+        ) {
+            function updateTeacherField() {
+                const isTeacher =
+                    categorySelect.value === "Teacher";
+
+                teacherCodeField.style.display =
+                    isTeacher ? "block" : "none";
+
+                teacherCodeInput.required =
+                    isTeacher;
+
+                if (!isTeacher) {
+                    teacherCodeInput.value = "";
+                }
+            }
+
+            categorySelect.addEventListener(
+                "change",
+                updateTeacherField
+            );
+
+            updateTeacherField();
+        }
+
+        // =====================================
+        // SECURE TOKEN INFORMATION
+        // =====================================
+
+        const queueData =
+            document.getElementById(
+                "queue-data"
+            );
+
+        const currentToken =
+            queueData
+                ? queueData.dataset.token
+                : "";
+
+        const trackingSecret =
+            queueData
+                ? queueData.dataset.secret
+                : "";
+
+        const statusElement =
+            document.getElementById(
+                "token-status"
+            );
+
+        const notificationButton =
+            document.getElementById(
+                "enable-notifications"
+            );
+
+        const notificationMessage =
+            document.getElementById(
+                "notification-message"
+            );
+
+        function setNotificationMessage(message) {
+            if (notificationMessage) {
+                notificationMessage.textContent =
+                    message;
+            }
+        }
+
+        function secureApiPath(prefix) {
+            return (
+                prefix +
+                "/" +
+                encodeURIComponent(currentToken) +
+                "/" +
+                encodeURIComponent(trackingSecret)
+            );
+        }
+
+        // =====================================
+        // CSRF TOKEN
+        // =====================================
+
+        const csrfMeta =
+            document.querySelector(
+                'meta[name="csrf-token"]'
+            );
+
+        const csrfToken =
+            csrfMeta ? csrfMeta.content : "";
+
+        // =====================================
+        // VAPID KEY CONVERSION
+        // =====================================
+
+        function base64UrlToUint8Array(base64Url) {
+            const padding =
+                "=".repeat(
+                    (4 - base64Url.length % 4) % 4
+                );
+
+            const base64 =
+                (base64Url + padding)
+                    .replace(/-/g, "+")
+                    .replace(/_/g, "/");
+
+            const binary = atob(base64);
+
+            return Uint8Array.from(
+                binary,
+                character => character.charCodeAt(0)
+            );
+        }
+
+        // =====================================
+        // ENABLE PUSH NOTIFICATIONS
+        // =====================================
+
+        async function enableNotifications() {
+            try {
+                if (
+                    !currentToken ||
+                    !trackingSecret
+                ) {
+                    throw new Error(
+                        "Secure tracking information is missing."
+                    );
+                }
+
+                if (!csrfToken) {
+                    throw new Error(
+                        "Security token is missing. Refresh the page."
+                    );
+                }
+
+                if (
+                    !("serviceWorker" in navigator) ||
+                    !("PushManager" in window) ||
+                    !("Notification" in window)
+                ) {
+                    setNotificationMessage(
+                        "Push notifications are not supported " +
+                        "in this browser."
+                    );
+                    return;
+                }
+
+                const permission =
+                    await Notification.requestPermission();
+
+                if (permission !== "granted") {
+                    setNotificationMessage(
+                        "Notification permission was not granted."
+                    );
+                    return;
+                }
+
+                await navigator.serviceWorker.register(
+                    "/service-worker.js"
+                );
+
+                const readyRegistration =
+                    await navigator.serviceWorker.ready;
+
+                const keyResponse =
+                    await fetch("/vapid-public-key");
+
+                if (!keyResponse.ok) {
+                    throw new Error(
+                        "Could not load notification public key."
+                    );
+                }
+
+                const keyData =
+                    await keyResponse.json();
+
+                let subscription =
+                    await readyRegistration.pushManager
+                        .getSubscription();
+
+                if (!subscription) {
+                    subscription =
+                        await readyRegistration.pushManager
+                            .subscribe({
+                                userVisibleOnly: true,
+                                applicationServerKey:
+                                    base64UrlToUint8Array(
+                                        keyData.publicKey
+                                    )
+                            });
+                }
+
+                const response = await fetch(
+                    secureApiPath("/subscribe"),
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type":
+                                "application/json",
+                            "X-CSRFToken":
+                                csrfToken
+                        },
+                        body: JSON.stringify(
+                            subscription
+                        )
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "Could not save notification subscription. " +
+                        "HTTP status: " +
+                        response.status
+                    );
+                }
+
+                setNotificationMessage(
+                    "Notifications enabled successfully!"
+                );
+
+                if (notificationButton) {
+                    notificationButton.disabled =
+                        true;
+
+                    notificationButton.textContent =
+                        "Notifications Enabled";
+                }
+
+            } catch (error) {
+                console.error(error);
+
+                setNotificationMessage(
+                    "Could not enable notifications: " +
+                    error.message
+                );
+            }
+        }
+
+        // =====================================
+        // UPDATE TOKEN STATUS
+        // =====================================
+
+        function updateTokenStatus(status) {
+            if (!statusElement) {
+                return;
+            }
+
+            statusElement.textContent = status;
+
+            statusElement.classList.toggle(
+                "completed",
+                status === "Completed"
+            );
+        }
+
+        async function checkTokenStatus() {
+            if (
+                !currentToken ||
+                !trackingSecret
+            ) {
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    secureApiPath("/token-status"),
+                    {
+                        cache: "no-store",
+                        referrerPolicy: "no-referrer"
+                    }
+                );
+
+                if (!response.ok) {
+                    return;
+                }
+
+                const data =
+                    await response.json();
+
+                updateTokenStatus(
+                    data.status
+                );
+
+            } catch (error) {
+                console.error(
+                    "Token status check failed:",
+                    error
+                );
+            }
+        }
+
+        // =====================================
+        // LIVE QUEUE POSITION
+        // =====================================
+
+        const peopleAheadElement =
+            document.getElementById(
+                "people-ahead"
+            );
+
+        const positionTextElement =
+            document.getElementById(
+                "queue-position-text"
+            );
+
+        const queueUpdateElement =
+            document.getElementById(
+                "queue-update"
+            );
+
+        const queueAlertElement =
+            document.getElementById(
+                "queue-alert"
+            );
+
+        function ordinal(number) {
+            const lastTwo = number % 100;
+
+            if (
+                lastTwo >= 11 &&
+                lastTwo <= 13
+            ) {
+                return number + "th";
+            }
+
+            switch (number % 10) {
+                case 1:
+                    return number + "st";
+                case 2:
+                    return number + "nd";
+                case 3:
+                    return number + "rd";
+                default:
+                    return number + "th";
+            }
+        }
+
+        function updateQueueAlert(
+            position,
+            status
+        ) {
+            if (!queueAlertElement) {
+                return;
+            }
+
+            queueAlertElement.classList.remove(
+                "first",
+                "second",
+                "third"
+            );
+
+            if (status === "Completed") {
+                queueAlertElement.hidden = true;
+                return;
+            }
+
+            if (position === 1) {
+                queueAlertElement.textContent =
+                    "It's your turn! Please come to " +
+                    "the counter and collect your food.";
+
+                queueAlertElement.classList.add(
+                    "first"
+                );
+
+                queueAlertElement.hidden = false;
+
+            } else if (position === 2) {
+                queueAlertElement.textContent =
+                    "You are next! Please be ready.";
+
+                queueAlertElement.classList.add(
+                    "second"
+                );
+
+                queueAlertElement.hidden = false;
+
+            } else if (position === 3) {
+                queueAlertElement.textContent =
+                    "Your turn is near! Please get ready.";
+
+                queueAlertElement.classList.add(
+                    "third"
+                );
+
+                queueAlertElement.hidden = false;
+
+            } else {
+                queueAlertElement.hidden = true;
+            }
+        }
+
+        async function checkQueuePosition() {
+            if (
+                !currentToken ||
+                !trackingSecret ||
+                !peopleAheadElement
+            ) {
+                return;
+            }
+
+            try {
+                const response = await fetch(
+                    secureApiPath("/queue-position"),
+                    {
+                        cache: "no-store",
+                        referrerPolicy: "no-referrer"
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error(
+                        "HTTP status: " +
+                        response.status
+                    );
+                }
+
+                const data =
+                    await response.json();
+
+                if (data.status === "Completed") {
+                    peopleAheadElement.textContent =
+                        "0";
+
+                    positionTextElement.textContent =
+                        "Your token is completed!";
+
+                    updateQueueAlert(
+                        0,
+                        "Completed"
+                    );
+
+                } else {
+                    peopleAheadElement.textContent =
+                        data.people_ahead;
+
+                    positionTextElement.textContent =
+                        "Your current position: " +
+                        ordinal(data.position);
+
+                    updateQueueAlert(
+                        data.position,
+                        data.status
+                    );
+                }
+
+                updateTokenStatus(
+                    data.status
+                );
+
+                queueUpdateElement.textContent =
+                    "Queue updated just now";
+
+            } catch (error) {
+                console.error(
+                    "Queue position check failed:",
+                    error
+                );
+
+                queueUpdateElement.textContent =
+                    "Could not update queue. Retrying...";
+            }
+        }
+
+        // =====================================
+        // COPY SECURE TRACKING LINK
+        // =====================================
+
+        const trackingUrlInput =
+            document.getElementById(
+                "tracking-url"
+            );
+
+        const copyTrackingButton =
+            document.getElementById(
+                "copy-tracking-link"
+            );
+
+        const copyMessage =
+            document.getElementById(
+                "copy-message"
+            );
+
+        function getTrackingUrl() {
+            if (
+                !currentToken ||
+                !trackingSecret
+            ) {
+                return "";
+            }
+
+            return (
+                window.location.origin +
+                secureApiPath("/track")
+            );
+        }
+
+        function setCopyMessage(message) {
+            if (copyMessage) {
+                copyMessage.textContent =
+                    message;
+            }
+        }
+
+        async function copyTrackingLink() {
+            const trackingUrl =
+                getTrackingUrl();
+
+            if (!trackingUrl) {
+                setCopyMessage(
+                    "Tracking link is unavailable."
+                );
+                return;
+            }
+
+            try {
+                if (
+                    navigator.clipboard &&
+                    window.isSecureContext
+                ) {
+                    await navigator.clipboard.writeText(
+                        trackingUrl
+                    );
+
+                } else if (trackingUrlInput) {
+                    trackingUrlInput.focus();
+                    trackingUrlInput.select();
+
+                    const copied =
+                        document.execCommand(
+                            "copy"
+                        );
+
+                    if (!copied) {
+                        throw new Error(
+                            "Automatic copying is unavailable."
+                        );
+                    }
+
+                } else {
+                    throw new Error(
+                        "Tracking link field is missing."
+                    );
+                }
+
+                setCopyMessage(
+                    "Tracking link copied successfully!"
+                );
+
+                if (copyTrackingButton) {
+                    copyTrackingButton.textContent =
+                        "Link Copied!";
+                }
+
+            } catch (error) {
+                console.error(error);
+
+                setCopyMessage(
+                    "Please select the link above " +
+                    "and copy it manually."
+                );
+
+                if (trackingUrlInput) {
+                    trackingUrlInput.focus();
+                    trackingUrlInput.select();
+                }
+            }
+        }
+
+        // =====================================
+        // SWIPE BETWEEN TWO SCREENS
+        // =====================================
+
+        const swipeArea =
+            document.getElementById(
+                "swipe-area"
+            );
+
+        const tokenScreen =
+            document.getElementById(
+                "token-screen"
+            );
+
+        const queueScreen =
+            document.getElementById(
+                "queue-screen"
+            );
+
+        const tokenTab =
+            document.getElementById(
+                "token-tab"
+            );
+
+        const queueTab =
+            document.getElementById(
+                "queue-tab"
+            );
+
+        function showScreen(screen) {
+            if (
+                !tokenScreen ||
+                !queueScreen ||
+                !tokenTab ||
+                !queueTab
+            ) {
+                return;
+            }
+
+            const showingQueue =
+                screen === "queue";
+
+            tokenScreen.classList.toggle(
+                "active",
+                !showingQueue
+            );
+
+            queueScreen.classList.toggle(
+                "active",
+                showingQueue
+            );
+
+            tokenTab.classList.toggle(
+                "active",
+                !showingQueue
+            );
+
+            queueTab.classList.toggle(
+                "active",
+                showingQueue
+            );
+
+            tokenTab.setAttribute(
+                "aria-pressed",
+                String(!showingQueue)
+            );
+
+            queueTab.setAttribute(
+                "aria-pressed",
+                String(showingQueue)
+            );
+
+            if (showingQueue) {
+                checkQueuePosition();
+            }
+        }
+
+        if (tokenTab && queueTab) {
+            tokenTab.addEventListener(
+                "click",
+                () => showScreen("token")
+            );
+
+            queueTab.addEventListener(
+                "click",
+                () => showScreen("queue")
+            );
+        }
+
+        if (swipeArea) {
+            let touchStartX = 0;
+            let touchStartY = 0;
+
+            swipeArea.addEventListener(
+                "touchstart",
+                function (event) {
+                    const touch =
+                        event.changedTouches[0];
+
+                    touchStartX = touch.screenX;
+                    touchStartY = touch.screenY;
+                },
+                {
+                    passive: true
+                }
+            );
+
+            swipeArea.addEventListener(
+                "touchend",
+                function (event) {
+                    const touch =
+                        event.changedTouches[0];
+
+                    const deltaX =
+                        touch.screenX -
+                        touchStartX;
+
+                    const deltaY =
+                        touch.screenY -
+                        touchStartY;
+
+                    if (
+                        Math.abs(deltaX) < 50 ||
+                        Math.abs(deltaX) <=
+                        Math.abs(deltaY)
+                    ) {
+                        return;
+                    }
+
+                    if (deltaX < 0) {
+                        showScreen("queue");
+                    } else {
+                        showScreen("token");
+                    }
+                },
+                {
+                    passive: true
+                }
+            );
+        }
+
+        // =====================================
+        // START SECURE TOKEN TRACKING
+        // =====================================
+
+        if (
+            currentToken &&
+            trackingSecret
+        ) {
+            if (notificationButton) {
+                notificationButton.addEventListener(
+                    "click",
+                    enableNotifications
+                );
+            }
+
+            if (trackingUrlInput) {
+                trackingUrlInput.value =
+                    getTrackingUrl();
+            }
+
+            if (copyTrackingButton) {
+                copyTrackingButton.addEventListener(
+                    "click",
+                    copyTrackingLink
+                );
+            }
+
+            checkTokenStatus();
+            checkQueuePosition();
+
+            setInterval(
+                checkTokenStatus,
+                5000
+            );
+
+            setInterval(
+                checkQueuePosition,
+                5000
+            );
+        }
+    </script>
+
+</body>
+</html>

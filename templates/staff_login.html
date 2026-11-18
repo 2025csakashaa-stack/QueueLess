@@ -1,0 +1,120 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>QueueLess - Staff Login</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .login-card {
+            max-width: 420px;
+            margin: 30px auto;
+            padding: 35px;
+            background: white;
+            border-radius: 14px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.08);
+        }
+
+        .login-card h2 {
+            color: #174ea6;
+            margin-bottom: 15px;
+        }
+
+        .login-card input[type="password"] {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 13px;
+            margin: 15px 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .login-card button {
+            border: none;
+            cursor: pointer;
+            width: 100%;
+        }
+
+        .error {
+            color: #b91c1c;
+            background: #fee2e2;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>QueueLess</h1>
+        <p>Secure Mess Staff Access</p>
+    </header>
+
+    <main>
+        <div class="login-card">
+
+            <h2>Staff Login</h2>
+
+            <p>
+                Enter the staff password to manage meal tokens.
+            </p>
+
+            {% if error %}
+                <p class="error">
+                    {{ error }}
+                </p>
+            {% endif %}
+
+            <form action="/staff-login" method="POST">
+
+                <!-- CSRF SECURITY TOKEN -->
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <label for="password">
+                    Staff Password
+                </label>
+
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Enter staff password"
+                    autocomplete="current-password"
+                    required
+                >
+
+                <button type="submit" class="btn">
+                    Login to Dashboard
+                </button>
+
+            </form>
+
+            <p style="margin-top: 25px;">
+                <a href="/">Back to Home</a>
+            </p>
+
+        </div>
+    </main>
+
+    <footer>
+        <p>QueueLess - Making Mess Queues Smarter</p>
+    </footer>
+
+</body>
+</html>

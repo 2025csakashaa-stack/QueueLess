@@ -1,0 +1,33 @@
+# Environment variables and secrets
+.env
+.env.*
+
+# Private push notification keys
+vapid_private.pem
+*_private.pem
+
+# Local database
+database/*.db
+database/*.db-*
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Virtual environments
+venv/
+.venv/
+
+# Old project backups
+app_before_secure_tracking.py
+templates/register_before_secure_tracking.html
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+app_backup.py
+app_before_limiter.py
+test_qr.png
+templates/dashboard_before_meal_boxes.html
+templates/register_backup.html
