@@ -60,9 +60,7 @@ app = Flask(__name__)
 
 DATABASE = BASE_DIR / "database" / "queueless.db"
 
-TEACHER_CODE = os.environ.get(
-    "TEACHER_CODE", "QLTEACH2026"
-)
+TEACHER_CODE = os.environ.get("TEACHER_CODE", "")
 
 VAPID_PUBLIC_KEY = (
     "BJss8D6tYkDjwOXEs9eouELznin4EWk4mzgxmscP1QZbzkS8K_"
