@@ -1,48 +1,87 @@
 
+/* =========================================================
+   QUEUELESS - GLOBAL STYLESHEET
+   Smart Mess Queue & Priority Token Management
+   ========================================================= */
+
+/* ---------- RESET ---------- */
+
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+html {
+    scroll-behavior: smooth;
+}
+
 body {
-    font-family: Arial, sans-serif;
+    font-family: "Segoe UI", Arial, sans-serif;
     background: #f2f6fc;
     color: #263238;
     text-align: center;
+    min-height: 100vh;
+    line-height: 1.6;
 }
 
-header {
+button,
+input,
+select,
+textarea {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+    opacity: 0.65;
+}
+
+a {
+    transition: color 0.2s, background-color 0.2s;
+}
+
+/* ---------- HOME PAGE HEADER ---------- */
+
+header:not(.page-header):not(.topbar) {
     background: #174ea6;
     color: white;
     padding: 35px 20px;
 }
 
-header h1 {
+header:not(.page-header):not(.topbar) h1 {
     font-size: 42px;
     margin-bottom: 10px;
 }
 
-header p {
+header:not(.page-header):not(.topbar) p {
     font-size: 16px;
 }
 
-main {
+/* ---------- HOME PAGE CONTENT ---------- */
+
+main:not(.page-main) {
     margin: 100px auto;
     padding: 40px 20px;
     max-width: 650px;
 }
 
-main h2 {
+main:not(.page-main) h2 {
     font-size: 32px;
     margin-bottom: 20px;
 }
 
-main p {
+main:not(.page-main) p {
     font-size: 18px;
     margin-bottom: 30px;
     line-height: 1.6;
 }
+
+/* ---------- ORIGINAL BUTTON ---------- */
 
 .btn {
     display: inline-block;
@@ -52,14 +91,585 @@ main p {
     padding: 14px 28px;
     border-radius: 8px;
     font-weight: bold;
+    border: none;
 }
 
 .btn:hover {
     background: #117a65;
+    color: white;
 }
 
-footer {
+/* ---------- HOME PAGE FOOTER ---------- */
+
+footer:not(.page-footer):not(.footer) {
     background: #263238;
     color: white;
     padding: 20px;
+}
+
+/* =========================================================
+   REGISTRATION PAGE
+   ========================================================= */
+
+.page-header {
+    padding: 34px 20px;
+    background: linear-gradient(
+        120deg,
+        #4338ca,
+        #6366f1,
+        #8b5cf6
+    );
+    color: white;
+    text-align: center;
+}
+
+.page-header h1 {
+    margin: 0 0 8px;
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+.page-header p {
+    margin: 0;
+    font-size: 14px;
+    color: #e0e7ff;
+}
+
+.page-main {
+    width: min(100% - 28px, 620px);
+    max-width: 620px;
+    margin: 30px auto 45px;
+    padding: 0;
+}
+
+.card {
+    padding: 28px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 22px;
+    box-shadow: 0 12px 40px rgba(30, 41, 59, 0.08);
+    text-align: left;
+}
+
+.card h2 {
+    margin: 0 0 10px;
+    font-size: 25px;
+    font-weight: 800;
+    color: #312e81;
+}
+
+.intro {
+    margin: 0 0 24px;
+    color: #64748b;
+    line-height: 1.6;
+    font-size: 14px;
+}
+
+/* ---------- FORM FIELDS ---------- */
+
+.field {
+    margin-top: 18px;
+}
+
+.field label {
+    display: block;
+    margin-bottom: 8px;
+    color: #334155;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: left;
+}
+
+.field input,
+.field select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 11px;
+    background: white;
+    color: #1e293b;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.field input:focus,
+.field select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+.field input::placeholder {
+    color: #94a3b8;
+}
+
+.teacher-code-field {
+    display: none;
+}
+
+/* =========================================================
+   LIVE MEAL SLOT SELECTION
+   ========================================================= */
+
+.slot-section {
+    margin-top: 26px;
+    padding: 20px;
+    border: 1px solid #e0e7ff;
+    border-radius: 17px;
+    background: #f8faff;
+}
+
+.slot-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.slot-heading h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 800;
+    color: #312e81;
+}
+
+.timezone {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #e0e7ff;
+    color: #4338ca;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.slot-description {
+    margin: 11px 0 15px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: left;
+}
+
+.slot-list {
+    display: grid;
+    gap: 11px;
+}
+
+.slot-option {
+    width: 100%;
+    padding: 16px;
+    background: white;
+    border: 2px solid #e2e8f0;
+    border-radius: 13px;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color 0.2s,
+        background 0.2s,
+        transform 0.2s,
+        box-shadow 0.2s;
+}
+
+.slot-option:hover {
+    border-color: #a5b4fc;
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.08);
+}
+
+.slot-option.selected {
+    border-color: #6366f1;
+    background: #eef2ff;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.08);
+}
+
+.slot-option:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: 2px;
+}
+
+.slot-time {
+    display: block;
+    color: #312e81;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.slot-detail {
+    display: block;
+    margin-top: 7px;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.slot-empty {
+    padding: 23px 14px;
+    border: 1px dashed #cbd5e1;
+    border-radius: 12px;
+    background: white;
+    color: #64748b;
+    text-align: center;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   PRIMARY BUTTONS
+   ========================================================= */
+
+.submit-btn,
+.primary-btn {
+    display: block;
+    width: 100%;
+    margin-top: 22px;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    background: #4f46e5;
+    color: white;
+    font-size: 15px;
+    font-weight: 800;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.2s;
+}
+
+.submit-btn:hover,
+.primary-btn:hover {
+    background: #3730a3;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.submit-btn:disabled,
+.primary-btn:disabled {
+    background: #94a3b8;
+    color: white;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* =========================================================
+   TOKEN TRACKING
+   ========================================================= */
+
+.token-box {
+    text-align: center;
+}
+
+.token-number {
+    margin: 22px 0;
+    color: #4f46e5;
+    font-size: 45px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+.status {
+    display: inline-block;
+    padding: 9px 16px;
+    border-radius: 20px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.status.completed {
+    background: #d1fae5;
+    color: #047857;
+}
+
+.message {
+    margin-top: 17px;
+    color: #64748b;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+/* ---------- TOKEN / QUEUE TABS ---------- */
+
+.tabs {
+    display: flex;
+    gap: 10px;
+    margin: 25px 0 15px;
+}
+
+.tab {
+    flex: 1;
+    padding: 12px 9px;
+    border: none;
+    border-radius: 11px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 14px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.tab.active {
+    background: #4f46e5;
+    color: white;
+}
+
+.tab:focus-visible {
+    outline: 3px solid #a5b4fc;
+    outline-offset: 2px;
+}
+
+/* ---------- SWIPEABLE PANELS ---------- */
+
+.swipe-area {
+    touch-action: pan-y;
+}
+
+.swipe-screen {
+    display: none;
+}
+
+.swipe-screen.active {
+    display: block;
+}
+
+/* ---------- QUEUE POSITION ---------- */
+
+.queue-panel {
+    padding: 30px 16px;
+    border-radius: 16px;
+    background: #eef2ff;
+    text-align: center;
+}
+
+.queue-label {
+    color: #475569;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+}
+
+.people-count {
+    margin: 12px 0;
+    color: #4f46e5;
+    font-size: 68px;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.queue-position-text {
+    color: #334155;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.queue-update,
+.swipe-hint {
+    margin-top: 16px;
+    color: #64748b;
+    font-size: 12px;
+    text-align: center;
+}
+
+.queue-alert {
+    margin-top: 15px;
+    padding: 14px;
+    border-radius: 11px;
+    background: #fef3c7;
+    color: #92400e;
+    font-weight: 700;
+    line-height: 1.6;
+    text-align: center;
+}
+
+.queue-alert[hidden] {
+    display: none;
+}
+
+.queue-alert.first {
+    background: #d1fae5;
+    color: #065f46;
+}
+
+.queue-alert.second {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+/* =========================================================
+   PRIVATE TRACKING LINK
+   ========================================================= */
+
+.tracking-section {
+    margin-top: 24px;
+    padding: 19px;
+    border: 1px solid #bfdbfe;
+    border-radius: 15px;
+    background: #eff6ff;
+}
+
+.tracking-section h3 {
+    margin: 0 0 9px;
+    color: #1e40af;
+    font-size: 17px;
+}
+
+.tracking-section p {
+    margin: 9px 0;
+    color: #475569;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.tracking-url {
+    width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid #bfdbfe;
+    border-radius: 9px;
+    background: white;
+    color: #334155;
+    font-size: 12px;
+}
+
+.copy-message,
+.notification-message {
+    margin-top: 12px;
+    color: #047857;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    line-height: 1.6;
+}
+
+.secondary-link {
+    display: block;
+    margin-top: 23px;
+    color: #4f46e5;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+}
+
+.secondary-link:hover {
+    color: #312e81;
+    text-decoration: underline;
+}
+
+/* =========================================================
+   REGISTRATION FOOTER
+   ========================================================= */
+
+.page-footer {
+    padding: 22px 12px;
+    background: #1e293b;
+    color: white;
+    text-align: center;
+    font-size: 13px;
+}
+
+/* =========================================================
+   MOBILE RESPONSIVENESS
+   ========================================================= */
+
+@media (max-width: 768px) {
+
+    header:not(.page-header):not(.topbar) {
+        padding: 28px 16px;
+    }
+
+    header:not(.page-header):not(.topbar) h1 {
+        font-size: 34px;
+    }
+
+    main:not(.page-main) {
+        margin: 50px auto;
+        padding: 30px 18px;
+    }
+
+    main:not(.page-main) h2 {
+        font-size: 27px;
+    }
+
+    main:not(.page-main) p {
+        font-size: 16px;
+    }
+
+    .page-header {
+        padding: 28px 16px;
+    }
+
+    .page-header h1 {
+        font-size: 30px;
+    }
+
+    .page-main {
+        width: calc(100% - 20px);
+        margin: 18px auto 30px;
+    }
+
+    .card {
+        padding: 20px 17px;
+        border-radius: 17px;
+    }
+
+    .slot-section {
+        padding: 15px;
+    }
+
+    .token-number {
+        font-size: 37px;
+    }
+
+    .people-count {
+        font-size: 58px;
+    }
+}
+
+@media (max-width: 380px) {
+
+    .card {
+        padding: 17px 13px;
+    }
+
+    .slot-option {
+        padding: 13px;
+    }
+
+    .slot-time {
+        font-size: 14px;
+    }
+
+    .tabs {
+        gap: 7px;
+    }
+
+    .tab {
+        font-size: 12px;
+        padding: 11px 7px;
+    }
+
+    .token-number {
+        font-size: 32px;
+    }
+}
+
+/* =========================================================
+   ACCESSIBILITY
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }

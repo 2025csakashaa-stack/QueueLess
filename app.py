@@ -1,66 +1,105 @@
 
+import os
+import io
+import sys
+import json
+import hmac
+import time
+import qrcode
+import sqlite3
+import secrets
+import threading
+
+from pathlib import Path
+from datetime import datetime, timedelta
+from functools import wraps
+from zoneinfo import ZoneInfo
+
 from flask import (
     Flask, render_template, request, redirect,
-    jsonify, session, url_for
+    jsonify, session, url_for, send_file
 )
-import sqlite3
-import json
-import os
-import secrets
-import qrcode
-import io
-from flask import send_file
-import hmac
-from pathlib import Path
-from datetime import datetime
-from functools import wraps
-
 from werkzeug.security import check_password_hash
 from flask_wtf.csrf import CSRFProtect
-from pywebpush import webpush, WebPushException
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from pywebpush import webpush, WebPushException
 
 
-# ==========================================
+# ==========================================================
 # CONFIGURATION
-# ==========================================
+# ==========================================================
 
 BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "database" / "queueless.db"
+
+IST = ZoneInfo("Asia/Kolkata")
+MEALS = ("Breakfast", "Lunch", "Dinner")
+
+MAX_SIMULTANEOUS_SLOTS = 3
 
 
-def load_env_file():
-    env_path = BASE_DIR / ".env"
+def now_ist():
+    return datetime.now(IST)
 
-    if not env_path.exists():
+
+def ist_iso(value=None):
+    if value is None:
+        value = now_ist()
+    return value.isoformat(timespec="seconds")
+
+
+def load_env():
+    env_file = BASE_DIR / ".env"
+
+    if not env_file.exists():
         return
 
-    for line in env_path.read_text(
+    for line in env_file.read_text(
         encoding="utf-8"
     ).splitlines():
         line = line.strip()
 
-        if (
-            not line
-            or line.startswith("#")
-            or "=" not in line
-        ):
+        if not line or line.startswith("#"):
+            continue
+
+        if "=" not in line:
             continue
 
         key, value = line.split("=", 1)
+
         os.environ.setdefault(
             key.strip(),
-            value.strip()
+            value.strip().strip('"').strip("'")
         )
 
 
-load_env_file()
+load_env()
 
 app = Flask(__name__)
 
-DATABASE = BASE_DIR / "database" / "queueless.db"
+SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
 
-TEACHER_CODE = os.environ.get("TEACHER_CODE", "")
+if not SECRET_KEY:
+    raise RuntimeError(
+        "FLASK_SECRET_KEY is missing from your .env file."
+    )
+
+app.secret_key = SECRET_KEY
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=64 * 1024
+)
+
+STAFF_PASSWORD_HASH = os.environ.get(
+    "STAFF_PASSWORD_HASH", ""
+)
+
+TEACHER_CODE = os.environ.get(
+    "TEACHER_CODE", ""
+)
 
 VAPID_PUBLIC_KEY = (
     "BJss8D6tYkDjwOXEs9eouELznin4EWk4mzgxmscP1QZbzkS8K_"
@@ -76,27 +115,6 @@ VAPID_EMAIL = os.environ.get(
     "mailto:queueless@example.com"
 )
 
-STAFF_PASSWORD_HASH = os.environ.get(
-    "STAFF_PASSWORD_HASH", ""
-)
-
-FLASK_SECRET_KEY = os.environ.get(
-    "FLASK_SECRET_KEY"
-)
-
-if not FLASK_SECRET_KEY:
-    raise RuntimeError(
-        "FLASK_SECRET_KEY is missing from .env."
-    )
-
-app.secret_key = FLASK_SECRET_KEY
-
-app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    MAX_CONTENT_LENGTH=64 * 1024
-)
-
 csrf = CSRFProtect(app)
 
 limiter = Limiter(
@@ -107,20 +125,23 @@ limiter = Limiter(
 )
 
 
-# ==========================================
+# ==========================================================
 # DATABASE
-# ==========================================
+# ==========================================================
 
 def get_connection():
     conn = sqlite3.connect(
         DATABASE,
         timeout=15
     )
+
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 15000")
+
     return conn
 
 
-def create_table():
+def create_tables():
     DATABASE.parent.mkdir(
         parents=True,
         exist_ok=True
@@ -138,7 +159,8 @@ def create_table():
                 token TEXT UNIQUE,
                 status TEXT DEFAULT 'Waiting',
                 created_at TEXT,
-                tracking_secret TEXT
+                tracking_secret TEXT,
+                slot_id INTEGER
             )
         """)
 
@@ -154,6 +176,31 @@ def create_table():
                 ALTER TABLE registrations
                 ADD COLUMN tracking_secret TEXT
             """)
+
+        if "slot_id" not in columns:
+            conn.execute("""
+                ALTER TABLE registrations
+                ADD COLUMN slot_id INTEGER
+            """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS meal_slots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                meal TEXT NOT NULL,
+                start_at TEXT NOT NULL,
+                end_at TEXT NOT NULL,
+                capacity INTEGER NOT NULL,
+                restricted INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS slot_bookings (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                slot_id INTEGER NOT NULL,
+                registration_id INTEGER NOT NULL UNIQUE
+            )
+        """)
 
         conn.execute("""
             CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -176,49 +223,180 @@ def create_table():
                 token TEXT NOT NULL,
                 alert_type TEXT NOT NULL,
                 sent_at TEXT NOT NULL,
-                PRIMARY KEY (token, alert_type)
+                PRIMARY KEY(token, alert_type)
             )
         """)
 
-        # Make the migration safe even if an older
-        # database contains registrations without secrets.
-        rows = conn.execute("""
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS
+            idx_registrations_slot
+            ON registrations(slot_id)
+        """)
+
+        conn.execute("""
+            CREATE INDEX IF NOT EXISTS
+            idx_slot_bookings_slot
+            ON slot_bookings(slot_id)
+        """)
+
+        old_records = conn.execute("""
             SELECT id
             FROM registrations
             WHERE tracking_secret IS NULL
                OR tracking_secret = ''
         """).fetchall()
 
-        for row in rows:
+        for record in old_records:
             conn.execute("""
                 UPDATE registrations
                 SET tracking_secret = ?
                 WHERE id = ?
             """, (
                 secrets.token_urlsafe(32),
-                row["id"]
+                record["id"]
             ))
 
-        conn.execute("""
-            CREATE UNIQUE INDEX IF NOT EXISTS
-            idx_registrations_tracking_secret
-            ON registrations(tracking_secret)
-        """)
-
         conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
 
     finally:
         conn.close()
 
 
-# ==========================================
-# SECURITY HELPERS
-# ==========================================
+# ==========================================================
+# RESET TEST DATA
+# ==========================================================
+
+def reset_test_data():
+    """
+    Runs only with:
+        py -3.14 app.py --reset-test-data
+    """
+
+    conn = get_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        tables = [
+            "queue_stage_alerts",
+            "queue_alerts",
+            "push_subscriptions",
+            "slot_bookings",
+            "registrations",
+            "meal_slots"
+        ]
+
+        for table in tables:
+            conn.execute(f"DELETE FROM {table}")
+
+        conn.commit()
+
+        print(
+            "Test data cleared successfully. "
+            "Staff credentials and settings retained."
+        )
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+
+# ==========================================================
+# AUTOMATIC CLEANUP
+# ==========================================================
+
+def cleanup_expired_slots():
+    cutoff = ist_iso(
+        now_ist() - timedelta(minutes=30)
+    )
+
+    conn = get_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        expired_slots = conn.execute("""
+            SELECT id
+            FROM meal_slots
+            WHERE end_at <= ?
+        """, (cutoff,)).fetchall()
+
+        for slot in expired_slots:
+            slot_id = slot["id"]
+
+            people = conn.execute("""
+                SELECT token
+                FROM registrations
+                WHERE slot_id = ?
+            """, (slot_id,)).fetchall()
+
+            for person in people:
+                token = person["token"]
+
+                conn.execute("""
+                    DELETE FROM push_subscriptions
+                    WHERE token = ?
+                """, (token,))
+
+                conn.execute("""
+                    DELETE FROM queue_alerts
+                    WHERE token = ?
+                """, (token,))
+
+                conn.execute("""
+                    DELETE FROM queue_stage_alerts
+                    WHERE token = ?
+                """, (token,))
+
+            conn.execute("""
+                DELETE FROM slot_bookings
+                WHERE slot_id = ?
+            """, (slot_id,))
+
+            conn.execute("""
+                DELETE FROM registrations
+                WHERE slot_id = ?
+            """, (slot_id,))
+
+            conn.execute("""
+                DELETE FROM meal_slots
+                WHERE id = ?
+            """, (slot_id,))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        app.logger.exception(
+            "Automatic slot cleanup failed."
+        )
+
+    finally:
+        conn.close()
+
+
+def cleanup_loop():
+    while True:
+        cleanup_expired_slots()
+        time.sleep(15)
+
+
+# ==========================================================
+# STAFF LOGIN PROTECTION
+# ==========================================================
 
 def staff_required(function):
 
     @wraps(function)
-    def decorated_function(*args, **kwargs):
+    def decorated(*args, **kwargs):
+
         if not session.get("staff_logged_in"):
             return redirect(
                 url_for("staff_login")
@@ -226,63 +404,93 @@ def staff_required(function):
 
         return function(*args, **kwargs)
 
-    return decorated_function
+    return decorated
 
 
-def get_secure_registration(
-    conn, token, tracking_secret
-):
-    """
-    Check the public token AND its private secret.
+# ==========================================================
+# SECURE TOKEN TRACKING
+# ==========================================================
 
-    Knowing QL0001 alone is not sufficient
-    to view or modify its tracking information.
-    """
+def secure_registration(conn, token, secret):
 
-    if (
-        not tracking_secret
-        or len(tracking_secret) > 128
-    ):
+    if not secret or len(secret) > 128:
         return None
 
-    registration = conn.execute("""
+    person = conn.execute("""
         SELECT *
         FROM registrations
         WHERE token = ?
     """, (token,)).fetchone()
 
-    if registration is None:
+    if person is None:
         return None
 
-    saved_secret = (
-        registration["tracking_secret"] or ""
-    )
+    saved_secret = person["tracking_secret"] or ""
 
     if not hmac.compare_digest(
         saved_secret,
-        tracking_secret
+        secret
     ):
         return None
 
-    return registration
+    return person
 
 
-def tracking_not_found():
+def tracking_error():
     return jsonify({
         "error": "Tracking link not found."
     }), 404
 
 
-# ==========================================
-# PUSH NOTIFICATION HELPER
-# ==========================================
+# ==========================================================
+# QUEUE PRIORITY
+# ==========================================================
+
+def count_people_ahead(conn, person):
+    """
+    Teachers first, then students.
+    Only people in the same slot count.
+    """
+
+    return conn.execute("""
+        SELECT COUNT(*)
+        FROM registrations
+
+        WHERE slot_id = ?
+          AND status = 'Waiting'
+
+          AND (
+              (
+                  category = 'Teacher'
+                  AND ? = 'Student'
+              )
+
+              OR
+
+              (
+                  category = ?
+                  AND id < ?
+              )
+          )
+    """, (
+        person["slot_id"],
+        person["category"],
+        person["category"],
+        person["id"]
+    )).fetchone()[0]
+
+
+# ==========================================================
+# PUSH NOTIFICATIONS
+# ==========================================================
 
 def send_push_notification(
     token,
     subscription_json,
     title,
-    body
+    message
 ):
+
     if not subscription_json:
         return False
 
@@ -295,7 +503,7 @@ def send_push_notification(
             subscription_info=subscription,
             data=json.dumps({
                 "title": title,
-                "body": body,
+                "body": message,
                 "url": "/"
             }),
             vapid_private_key=VAPID_PRIVATE_KEY,
@@ -305,22 +513,20 @@ def send_push_notification(
             timeout=10
         )
 
-        print(
-            f"Push notification accepted for {token}"
-        )
-
         return True
 
     except WebPushException as error:
-        print(
-            f"Push notification failed for {token}: "
-            f"{error}"
+
+        app.logger.warning(
+            "Push notification failed: %s",
+            error
         )
 
+        response = error.response
+
         if (
-            error.response is not None
-            and error.response.status_code
-            in (404, 410)
+            response is not None
+            and response.status_code in (404, 410)
         ):
             conn = get_connection()
 
@@ -341,65 +547,46 @@ def send_push_notification(
 
         return False
 
-    except Exception as error:
-        print(
-            f"Notification error for {token}: "
-            f"{error}"
+    except Exception:
+        app.logger.exception(
+            "Push notification error."
         )
+
         return False
 
 
-# ==========================================
-# FIRST THREE POSITION NOTIFICATIONS
-# ==========================================
-
-def notify_queue_stage(meal):
-    """
-    Position 1: Collect your food.
-    Position 2: You are next.
-    Position 3: Your turn is near.
-
-    Each stage is sent once per token.
-    """
+def notify_queue_stage(slot_id):
 
     conn = get_connection()
 
     try:
-        candidates = conn.execute("""
+        people = conn.execute("""
             SELECT
-                r.token,
-                p.subscription_json,
-
-                (
-                    SELECT COUNT(*)
-                    FROM registrations AS ahead
-
-                    WHERE ahead.status = 'Waiting'
-                      AND ahead.meal = r.meal
-
-                      AND (
-                          (
-                              ahead.category = 'Teacher'
-                              AND r.category = 'Student'
-                          )
-
-                          OR
-
-                          (
-                              ahead.category = r.category
-                              AND ahead.id < r.id
-                          )
-                      )
-                ) AS people_ahead
+                r.*,
+                p.subscription_json
 
             FROM registrations AS r
 
             JOIN push_subscriptions AS p
-                ON p.token = r.token
+              ON r.token = p.token
 
-            WHERE r.status = 'Waiting'
-              AND r.meal = ?
-        """, (meal,)).fetchall()
+            WHERE r.slot_id = ?
+              AND r.status = 'Waiting'
+        """, (slot_id,)).fetchall()
+
+        candidates = []
+
+        for person in people:
+            ahead = count_people_ahead(
+                conn,
+                person
+            )
+
+            candidates.append((
+                person["token"],
+                person["subscription_json"],
+                ahead
+            ))
 
     finally:
         conn.close()
@@ -407,39 +594,32 @@ def notify_queue_stage(meal):
     messages = {
         0: (
             "position_1",
-            "QueueLess - Collect Your Food!",
-            "It's your turn! Please come to "
-            "the counter and collect your food."
+            "QueueLess - Your Turn!",
+            "It's your turn. Please come to the counter."
         ),
-
         1: (
             "position_2",
             "QueueLess - You Are Next!",
-            "You are next! Please be ready."
+            "You are next. Please be ready."
         ),
-
         2: (
             "position_3",
             "QueueLess - Your Turn Is Near!",
-            "Your turn is near! Please get ready."
+            "Only two people are ahead of you."
         )
     }
 
-    for person in candidates:
-        message = messages.get(
-            person["people_ahead"]
-        )
+    for token, subscription_json, ahead in candidates:
 
-        if message is None:
+        if ahead not in messages:
             continue
 
-        alert_type, title, body = message
-        token = person["token"]
+        alert_type, title, message = messages[ahead]
 
-        check_conn = get_connection()
+        conn = get_connection()
 
         try:
-            already_sent = check_conn.execute("""
+            already_sent = conn.execute("""
                 SELECT 1
                 FROM queue_stage_alerts
                 WHERE token = ?
@@ -450,25 +630,23 @@ def notify_queue_stage(meal):
             )).fetchone()
 
         finally:
-            check_conn.close()
+            conn.close()
 
         if already_sent:
             continue
 
         success = send_push_notification(
-            token=token,
-            subscription_json=(
-                person["subscription_json"]
-            ),
-            title=title,
-            body=body
+            token,
+            subscription_json,
+            title,
+            message
         )
 
         if success:
-            save_conn = get_connection()
+            conn = get_connection()
 
             try:
-                save_conn.execute("""
+                conn.execute("""
                     INSERT OR IGNORE
                     INTO queue_stage_alerts
                     (token, alert_type, sent_at)
@@ -476,30 +654,31 @@ def notify_queue_stage(meal):
                 """, (
                     token,
                     alert_type,
-                    datetime.now().isoformat(
-                        timespec="seconds"
-                    )
+                    ist_iso()
                 ))
 
-                save_conn.commit()
+                conn.commit()
 
             finally:
-                save_conn.close()
+                conn.close()
 
 
-# ==========================================
-# HOME PAGE
-# ==========================================
+# ==========================================================
+# HOME
+# ==========================================================
 
 @app.route("/")
 def home():
     return render_template("index.html")
-# ==========================================
-# DYNAMIC QR CODE FOR REGISTRATION
-# ==========================================
+
+
+# ==========================================================
+# REGISTRATION QR CODE
+# ==========================================================
 
 @app.route("/registration-qr")
 def registration_qr():
+
     registration_url = url_for(
         "register",
         _external=True
@@ -507,7 +686,9 @@ def registration_qr():
 
     qr = qrcode.QRCode(
         version=None,
-        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        error_correction=(
+            qrcode.constants.ERROR_CORRECT_M
+        ),
         box_size=10,
         border=4
     )
@@ -520,22 +701,209 @@ def registration_qr():
         back_color="white"
     )
 
-    image_buffer = io.BytesIO()
-    image.save(image_buffer, format="PNG")
-    image_buffer.seek(0)
+    buffer = io.BytesIO()
 
-    response = send_file(
-        image_buffer,
+    image.save(
+        buffer,
+        format="PNG"
+    )
+
+    buffer.seek(0)
+
+    return send_file(
+        buffer,
         mimetype="image/png"
     )
 
-    response.headers["Cache-Control"] = "no-store"
 
-    return response
+# ==========================================================
+# ACTIVE SLOTS
+# ==========================================================
 
-# ==========================================
+def get_active_slots(conn):
+
+    current_time = ist_iso()
+
+    return conn.execute("""
+        SELECT
+            s.*,
+
+            (
+                SELECT COUNT(*)
+                FROM slot_bookings AS b
+                WHERE b.slot_id = s.id
+            ) AS booked
+
+        FROM meal_slots AS s
+
+        WHERE s.start_at <= ?
+          AND s.end_at > ?
+          AND s.restricted = 0
+
+        ORDER BY s.start_at, s.id
+    """, (
+        current_time,
+        current_time
+    )).fetchall()
+
+
+def slot_to_dict(slot):
+    remaining = max(
+        0,
+        slot["capacity"] - slot["booked"]
+    )
+
+    return {
+        "id": slot["id"],
+        "meal": slot["meal"],
+        "start": slot["start_at"],
+        "end": slot["end_at"],
+        "capacity": slot["capacity"],
+        "remaining": remaining,
+        "available": remaining > 0
+    }
+
+
+# ==========================================================
+# ACTIVE MEAL API
+# SUPPORTS UP TO THREE ACTIVE SLOTS
+# ==========================================================
+
+@app.route("/api/active-meal")
+def active_meal():
+
+    conn = get_connection()
+
+    try:
+        slots = get_active_slots(conn)
+
+        result = [
+            slot_to_dict(slot)
+            for slot in slots
+        ]
+
+        available_slots = [
+            slot
+            for slot in result
+            if slot["available"]
+        ]
+
+        data = {
+            "available": len(available_slots) > 0,
+            "slots": result,
+            "active_count": len(result),
+            "max_active_slots": MAX_SIMULTANEOUS_SLOTS,
+            "timezone": "IST"
+        }
+
+        if not result:
+            data["message"] = (
+                "No meal registration is open right now."
+            )
+
+        elif not available_slots:
+            data["message"] = (
+                "All currently active meal slots are full."
+            )
+
+        elif len(result) == 1:
+            # Keep compatibility with the existing
+            # registration page for one active slot.
+            data.update(result[0])
+
+            data["message"] = (
+                "Registration is open."
+                if result[0]["available"]
+                else "This slot is full."
+            )
+
+        else:
+            data["message"] = (
+                "Multiple meals are available. "
+                "Please select your meal."
+            )
+
+        response = jsonify(data)
+        response.headers["Cache-Control"] = "no-store"
+
+        return response
+
+    finally:
+        conn.close()
+
+
+# ==========================================================
+# SLOTS API
+# ==========================================================
+
+@app.route("/api/slots")
+def available_slots():
+
+    meal = request.args.get(
+        "meal", ""
+    )
+
+    if meal not in MEALS:
+        return jsonify({
+            "slots": [],
+            "timezone": "IST"
+        })
+
+    conn = get_connection()
+
+    try:
+        slots = conn.execute("""
+            SELECT
+                s.*,
+
+                (
+                    SELECT COUNT(*)
+                    FROM slot_bookings
+                    WHERE slot_id = s.id
+                ) AS booked
+
+            FROM meal_slots AS s
+
+            WHERE s.meal = ?
+              AND s.restricted = 0
+              AND s.end_at > ?
+
+            ORDER BY s.start_at
+        """, (
+            meal,
+            ist_iso()
+        )).fetchall()
+
+        result = []
+
+        for slot in slots:
+            remaining = (
+                slot["capacity"] - slot["booked"]
+            )
+
+            if remaining <= 0:
+                continue
+
+            result.append({
+                "id": slot["id"],
+                "meal": slot["meal"],
+                "start": slot["start_at"],
+                "end": slot["end_at"],
+                "remaining": remaining
+            })
+
+        return jsonify({
+            "slots": result,
+            "timezone": "IST"
+        })
+
+    finally:
+        conn.close()
+
+
+# ==========================================================
 # REGISTRATION
-# ==========================================
+# ==========================================================
 
 @app.route(
     "/register",
@@ -547,374 +915,371 @@ def registration_qr():
 )
 def register():
 
-    if request.method == "POST":
-        name = request.form.get(
-            "name", ""
-        ).strip()
-
-        category = request.form.get(
-            "category", ""
+    if request.method == "GET":
+        return render_template(
+            "register.html"
         )
 
-        meal = request.form.get(
-            "meal", ""
-        )
+    name = request.form.get(
+        "name", ""
+    ).strip()
 
-        teacher_code = request.form.get(
-            "teacher_code", ""
-        )
-
-        if not name or len(name) > 100:
-            return (
-                "Enter a name of up to 100 characters.",
-                400
-            )
-
-        if category not in (
-            "Student",
-            "Teacher"
-        ):
-            return "Invalid category.", 400
-
-        if meal not in (
-            "Breakfast",
-            "Lunch",
-            "Dinner"
-        ):
-            return "Invalid meal selection.", 400
-
-        if category == "Teacher":
-            if not hmac.compare_digest(
-                teacher_code,
-                TEACHER_CODE
-            ):
-                return (
-                    "Invalid teacher verification code.",
-                    403
-                )
-
-        tracking_secret = (
-            secrets.token_urlsafe(32)
-        )
-
-        conn = get_connection()
-
-        try:
-            cursor = conn.cursor()
-
-            cursor.execute("""
-                INSERT INTO registrations
-                (name, category, meal, created_at)
-                VALUES (?, ?, ?, ?)
-            """, (
-                name,
-                category,
-                meal,
-                datetime.now().isoformat(
-                    timespec="seconds"
-                )
-            ))
-
-            registration_id = (
-                cursor.lastrowid
-            )
-
-            token = (
-                f"QL{registration_id:04d}"
-            )
-
-            cursor.execute("""
-                UPDATE registrations
-                SET token = ?,
-                    tracking_secret = ?
-                WHERE id = ?
-            """, (
-                token,
-                tracking_secret,
-                registration_id
-            ))
-
-            conn.commit()
-
-        finally:
-            conn.close()
-
-        notify_queue_stage(meal)
-
-        return redirect(
-            url_for(
-                "track_token",
-                token=token,
-                tracking_secret=tracking_secret
-            ),
-            code=303
-        )
-
-    return render_template(
-        "register.html"
+    category = request.form.get(
+        "category", ""
     )
 
+    teacher_code = request.form.get(
+        "teacher_code", ""
+    )
 
-# ==========================================
-# SECURE PERSONAL TRACKING PAGE
-# ==========================================
+    slot_id_text = request.form.get(
+        "slot_id", ""
+    )
 
-@app.route(
-    "/track/<token>/<tracking_secret>"
-)
-def track_token(
-    token,
-    tracking_secret
-):
+    if not name or len(name) > 100:
+        return (
+            "Please enter a valid name.",
+            400
+        )
+
+    if category not in ("Student", "Teacher"):
+        return (
+            "Please select Student or Teacher.",
+            400
+        )
+
+    if category == "Teacher":
+
+        if not TEACHER_CODE:
+            return (
+                "Teacher verification is not configured.",
+                503
+            )
+
+        if not hmac.compare_digest(
+            teacher_code,
+            TEACHER_CODE
+        ):
+            return (
+                "Invalid teacher verification password.",
+                403
+            )
+
+    try:
+        slot_id = int(slot_id_text)
+
+    except (ValueError, TypeError):
+        return (
+            "Please select an available meal slot.",
+            400
+        )
+
     conn = get_connection()
 
     try:
-        registration = (
-            get_secure_registration(
-                conn,
-                token,
-                tracking_secret
+        conn.execute("BEGIN IMMEDIATE")
+
+        slot = conn.execute("""
+            SELECT *
+            FROM meal_slots
+            WHERE id = ?
+        """, (slot_id,)).fetchone()
+
+        if slot is None:
+            return (
+                "Selected meal slot does not exist.",
+                404
             )
+
+        current_time = ist_iso()
+
+        if (
+            slot["start_at"] > current_time
+            or slot["end_at"] <= current_time
+        ):
+            return (
+                "This meal slot is not currently active.",
+                400
+            )
+
+        if slot["restricted"]:
+            return (
+                "Registration is restricted for this slot.",
+                403
+            )
+
+        booked = conn.execute("""
+            SELECT COUNT(*)
+            FROM slot_bookings
+            WHERE slot_id = ?
+        """, (slot_id,)).fetchone()[0]
+
+        if booked >= slot["capacity"]:
+            return (
+                "This meal slot is full.",
+                409
+            )
+
+        token = secrets.token_hex(5).upper()
+
+        tracking_secret = secrets.token_urlsafe(32)
+
+        cursor = conn.execute("""
+            INSERT INTO registrations (
+                name,
+                category,
+                meal,
+                token,
+                status,
+                created_at,
+                tracking_secret,
+                slot_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            name,
+            category,
+            slot["meal"],
+            token,
+            "Waiting",
+            ist_iso(),
+            tracking_secret,
+            slot_id
+        ))
+
+        registration_id = cursor.lastrowid
+
+        conn.execute("""
+            INSERT INTO slot_bookings (
+                slot_id,
+                registration_id
+            )
+            VALUES (?, ?)
+        """, (
+            slot_id,
+            registration_id
+        ))
+
+        conn.commit()
+
+    except sqlite3.IntegrityError:
+        conn.rollback()
+
+        return (
+            "Unable to generate token. Please retry.",
+            409
         )
+
+    except Exception:
+        conn.rollback()
+        raise
 
     finally:
         conn.close()
 
-    if registration is None:
-        return "Tracking link not found.", 404
-
-    response = app.make_response(
-        render_template(
-            "register.html",
-            token=registration["token"],
-            name=registration["name"],
+    return redirect(
+        url_for(
+            "track_token",
+            token=token,
             tracking_secret=tracking_secret
         )
     )
 
-    response.headers["Cache-Control"] = (
-        "no-store"
-    )
 
-    response.headers["Referrer-Policy"] = (
-        "no-referrer"
-    )
-
-    return response
-
-
-# ==========================================
-# OLD UNSAFE TRACKING LINK
-# ==========================================
-
-@app.route("/track/<token>")
-def old_tracking_link(token):
-    return (
-        "This tracking link is outdated. "
-        "Please use your new secure tracking link.",
-        404
-    )
-
-
-# ==========================================
-# SECURE TOKEN STATUS API
-# ==========================================
+# ==========================================================
+# TOKEN TRACKING PAGE
+# ==========================================================
 
 @app.route(
-    "/token-status/<token>/<tracking_secret>"
+    "/track/<token>/<tracking_secret>"
 )
-def token_status(
-    token,
-    tracking_secret
-):
+def track_token(token, tracking_secret):
+
     conn = get_connection()
 
     try:
-        registration = (
-            get_secure_registration(
-                conn,
-                token,
-                tracking_secret
-            )
+        person = secure_registration(
+            conn,
+            token,
+            tracking_secret
         )
 
-        if registration is None:
-            return tracking_not_found()
+        if person is None:
+            return (
+                "Tracking link not found.",
+                404
+            )
 
-        status = registration["status"]
+        return render_template(
+            "register.html",
+            token=person["token"],
+            tracking_secret=tracking_secret,
+            name=person["name"],
+            meal=person["meal"],
+            category=person["category"]
+        )
 
     finally:
         conn.close()
 
-    response = jsonify({
-        "status": status
-    })
 
-    response.headers["Cache-Control"] = (
-        "no-store"
+# ==========================================================
+# LEGACY TOKEN LINK
+# ==========================================================
+
+@app.route("/track/<token>")
+def legacy_track_token(token):
+
+    return (
+        "This tracking link is incomplete. "
+        "Please use your original private tracking link.",
+        403
     )
 
-    return response
+
+# ==========================================================
+# TOKEN STATUS API
+# ==========================================================
+
+@app.route(
+    "/token-status/<token>/<tracking_secret>"
+)
+def token_status(token, tracking_secret):
+
+    conn = get_connection()
+
+    try:
+        person = secure_registration(
+            conn,
+            token,
+            tracking_secret
+        )
+
+        if person is None:
+            return tracking_error()
+
+        return jsonify({
+            "token": person["token"],
+            "name": person["name"],
+            "meal": person["meal"],
+            "category": person["category"],
+            "status": person["status"],
+            "slot_id": person["slot_id"]
+        })
+
+    finally:
+        conn.close()
 
 
-# ==========================================
-# SECURE LIVE QUEUE POSITION API
-# ==========================================
+# ==========================================================
+# QUEUE POSITION API
+# ==========================================================
 
 @app.route(
     "/queue-position/<token>/<tracking_secret>"
 )
-def queue_position(
-    token,
-    tracking_secret
-):
+def queue_position(token, tracking_secret):
+
     conn = get_connection()
 
     try:
-        registration = (
-            get_secure_registration(
-                conn,
-                token,
-                tracking_secret
-            )
+        person = secure_registration(
+            conn,
+            token,
+            tracking_secret
         )
 
-        if registration is None:
-            return tracking_not_found()
+        if person is None:
+            return tracking_error()
 
-        if registration["status"] == "Completed":
+        if person["status"] == "Completed":
+
             return jsonify({
-                "token": token,
+                "token": person["token"],
                 "status": "Completed",
                 "people_ahead": 0,
                 "position": 0
             })
 
-        people_ahead = conn.execute("""
-            SELECT COUNT(*)
-            FROM registrations
+        people_ahead = count_people_ahead(
+            conn,
+            person
+        )
 
-            WHERE status = 'Waiting'
-              AND meal = ?
-
-              AND (
-                  (
-                      category = 'Teacher'
-                      AND ? = 'Student'
-                  )
-
-                  OR
-
-                  (
-                      category = ?
-                      AND id < ?
-                  )
-              )
-        """, (
-            registration["meal"],
-            registration["category"],
-            registration["category"],
-            registration["id"]
-        )).fetchone()[0]
+        return jsonify({
+            "token": person["token"],
+            "status": "Waiting",
+            "people_ahead": people_ahead,
+            "position": people_ahead + 1
+        })
 
     finally:
         conn.close()
 
-    response = jsonify({
-        "token": token,
-        "status": "Waiting",
-        "people_ahead": people_ahead,
-        "position": people_ahead + 1
-    })
 
-    response.headers["Cache-Control"] = (
-        "no-store"
-    )
-
-    return response
-
-
-# ==========================================
+# ==========================================================
 # VAPID PUBLIC KEY
-# ==========================================
+# ==========================================================
 
 @app.route("/vapid-public-key")
 def vapid_public_key():
+
     return jsonify({
         "publicKey": VAPID_PUBLIC_KEY
     })
 
 
-# ==========================================
-# SECURE PUSH SUBSCRIPTION
-# ==========================================
+# ==========================================================
+# PUSH SUBSCRIPTION
+# ==========================================================
 
 @app.route(
     "/subscribe/<token>/<tracking_secret>",
     methods=["POST"]
 )
-@limiter.limit("10 per minute")
-def subscribe(
-    token,
-    tracking_secret
-):
+def subscribe(token, tracking_secret):
+
     subscription = request.get_json(
         silent=True
     )
 
-    if not isinstance(
-        subscription,
-        dict
-    ):
+    if not isinstance(subscription, dict):
         return jsonify({
-            "error": "Invalid subscription data"
-        }), 400
-
-    endpoint = subscription.get(
-        "endpoint"
-    )
-
-    keys = subscription.get("keys")
-
-    if (
-        not isinstance(endpoint, str)
-        or not endpoint.startswith("https://")
-        or len(endpoint) > 2048
-    ):
-        return jsonify({
-            "error": "Invalid subscription endpoint"
-        }), 400
-
-    if not isinstance(keys, dict):
-        return jsonify({
-            "error": "Subscription keys are missing"
+            "error": "Invalid subscription data."
         }), 400
 
     if (
-        not isinstance(keys.get("p256dh"), str)
-        or not isinstance(keys.get("auth"), str)
-        or not keys["p256dh"]
-        or not keys["auth"]
+        not isinstance(
+            subscription.get("endpoint"),
+            str
+        )
+        or not isinstance(
+            subscription.get("keys"),
+            dict
+        )
     ):
         return jsonify({
-            "error": "Incomplete subscription keys"
+            "error": "Incomplete subscription data."
+        }), 400
+
+    if len(json.dumps(subscription)) > 16000:
+        return jsonify({
+            "error": "Subscription data is too large."
         }), 400
 
     conn = get_connection()
 
     try:
-        registration = (
-            get_secure_registration(
-                conn,
-                token,
-                tracking_secret
-            )
+        person = secure_registration(
+            conn,
+            token,
+            tracking_secret
         )
 
-        if registration is None:
-            return tracking_not_found()
+        if person is None:
+            return tracking_error()
 
-        meal = registration["meal"]
+        slot_id = person["slot_id"]
 
         conn.execute("""
             INSERT INTO push_subscriptions
@@ -935,17 +1300,16 @@ def subscribe(
     finally:
         conn.close()
 
-    notify_queue_stage(meal)
+    if slot_id is not None:
+        notify_queue_stage(slot_id)
 
     return jsonify({
-        "message":
-            "Push subscription saved successfully"
+        "message": "Notifications enabled."
     })
 
-
-# ==========================================
+# ==========================================================
 # STAFF LOGIN
-# ==========================================
+# ==========================================================
 
 @app.route(
     "/staff-login",
@@ -957,9 +1321,7 @@ def subscribe(
 )
 def staff_login():
 
-    if session.get(
-        "staff_logged_in"
-    ):
+    if session.get("staff_logged_in"):
         return redirect(
             url_for("dashboard")
         )
@@ -967,6 +1329,7 @@ def staff_login():
     error = None
 
     if request.method == "POST":
+
         password = request.form.get(
             "password", ""
         )
@@ -982,18 +1345,14 @@ def staff_login():
         ):
             session.clear()
 
-            session["staff_logged_in"] = (
-                True
-            )
+            session["staff_logged_in"] = True
 
             return redirect(
                 url_for("dashboard")
             )
 
         else:
-            error = (
-                "Incorrect staff password."
-            )
+            error = "Incorrect staff password."
 
     return render_template(
         "staff_login.html",
@@ -1001,9 +1360,9 @@ def staff_login():
     )
 
 
-# ==========================================
+# ==========================================================
 # STAFF LOGOUT
-# ==========================================
+# ==========================================================
 
 @app.route(
     "/staff-logout",
@@ -1011,6 +1370,7 @@ def staff_login():
 )
 @staff_required
 def staff_logout():
+
     session.clear()
 
     return redirect(
@@ -1018,17 +1378,333 @@ def staff_logout():
     )
 
 
-# ==========================================
+# ==========================================================
+# MAXIMUM THREE OVERLAPPING SLOTS
+# ==========================================================
+
+def can_add_slot(conn, start_iso, end_iso):
+    """
+    Allow at most three simultaneous slots.
+
+    This checks every start/end boundary rather
+    than just counting overlapping rows.
+    """
+
+    existing = conn.execute("""
+        SELECT start_at, end_at
+        FROM meal_slots
+        WHERE start_at < ?
+          AND end_at > ?
+    """, (
+        end_iso,
+        start_iso
+    )).fetchall()
+
+    events = [
+        (start_iso, 1),
+        (end_iso, -1)
+    ]
+
+    for slot in existing:
+        start = max(
+            start_iso,
+            slot["start_at"]
+        )
+
+        end = min(
+            end_iso,
+            slot["end_at"]
+        )
+
+        events.append((start, 1))
+        events.append((end, -1))
+
+    # At the same timestamp, process an ending
+    # before a new beginning.
+    events.sort(key=lambda item: (
+        item[0],
+        item[1]
+    ))
+
+    active = 0
+
+    for _, change in events:
+        active += change
+
+        if active > MAX_SIMULTANEOUS_SLOTS:
+            return False
+
+    return True
+
+
+# ==========================================================
+# CREATE MEAL SLOT
+# ==========================================================
+
+@app.route(
+    "/staff/slots",
+    methods=["POST"]
+)
+@staff_required
+def create_slot():
+
+    meal = request.form.get(
+        "meal", ""
+    )
+
+    if meal not in MEALS:
+        return "Invalid meal.", 400
+
+    try:
+        start = datetime.fromisoformat(
+            request.form["start_at"]
+        )
+
+        end = datetime.fromisoformat(
+            request.form["end_at"]
+        )
+
+        capacity = int(
+            request.form["capacity"]
+        )
+
+    except (KeyError, ValueError, TypeError):
+        return (
+            "Invalid date, time or capacity.",
+            400
+        )
+
+    if start.tzinfo or end.tzinfo:
+        return (
+            "Enter local IST date and time.",
+            400
+        )
+
+    start = start.replace(tzinfo=IST)
+    end = end.replace(tzinfo=IST)
+
+    current_time = now_ist()
+
+    if start <= current_time:
+        return (
+            "The start time has already passed. "
+            "Please choose a future time.",
+            400
+        )
+
+    if end <= start:
+        return (
+            "End time must be after start time.",
+            400
+        )
+
+    if end - start > timedelta(hours=12):
+        return (
+            "A slot cannot be longer than 12 hours.",
+            400
+        )
+
+    if not 1 <= capacity <= 10000:
+        return (
+            "Capacity must be between 1 and 10000.",
+            400
+        )
+
+    start_iso = ist_iso(start)
+    end_iso = ist_iso(end)
+
+    conn = get_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        # Overlapping slots, including the same meal,
+        # are allowed.
+        # Only reject if more than three run simultaneously.
+        if not can_add_slot(
+            conn,
+            start_iso,
+            end_iso
+        ):
+            conn.rollback()
+
+            return (
+                "Maximum 3 overlapping meal "
+                "slots are allowed.",
+                409
+            )
+
+        conn.execute("""
+            INSERT INTO meal_slots
+            (
+                meal,
+                start_at,
+                end_at,
+                capacity,
+                restricted
+            )
+            VALUES (?, ?, ?, ?, 0)
+        """, (
+            meal,
+            start_iso,
+            end_iso,
+            capacity
+        ))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    return redirect(
+        url_for("dashboard") + "#slot-management",
+        code=303
+    )
+
+
+# ==========================================================
+# RESTRICT / REOPEN SLOT
+# ==========================================================
+
+@app.route(
+    "/staff/slots/<int:slot_id>/restrict",
+    methods=["POST"]
+)
+@staff_required
+def restrict_slot(slot_id):
+
+    conn = get_connection()
+
+    try:
+        conn.execute("""
+            UPDATE meal_slots
+
+            SET restricted =
+                CASE restricted
+                    WHEN 1 THEN 0
+                    ELSE 1
+                END
+
+            WHERE id = ?
+              AND end_at > ?
+        """, (
+            slot_id,
+            ist_iso()
+        ))
+
+        conn.commit()
+
+    finally:
+        conn.close()
+
+    return redirect(
+        url_for("dashboard") + "#slot-management",
+        code=303
+    )
+
+
+# ==========================================================
+# DELETE SLOT
+# ==========================================================
+
+@app.route(
+    "/staff/slots/<int:slot_id>/delete",
+    methods=["POST"]
+)
+@staff_required
+def delete_slot(slot_id):
+
+    conn = get_connection()
+
+    try:
+        conn.execute("BEGIN IMMEDIATE")
+
+        people = conn.execute("""
+            SELECT token
+            FROM registrations
+            WHERE slot_id = ?
+        """, (slot_id,)).fetchall()
+
+        for person in people:
+            token = person["token"]
+
+            conn.execute("""
+                DELETE FROM push_subscriptions
+                WHERE token = ?
+            """, (token,))
+
+            conn.execute("""
+                DELETE FROM queue_alerts
+                WHERE token = ?
+            """, (token,))
+
+            conn.execute("""
+                DELETE FROM queue_stage_alerts
+                WHERE token = ?
+            """, (token,))
+
+        conn.execute("""
+            DELETE FROM slot_bookings
+            WHERE slot_id = ?
+        """, (slot_id,))
+
+        conn.execute("""
+            DELETE FROM registrations
+            WHERE slot_id = ?
+        """, (slot_id,))
+
+        conn.execute("""
+            DELETE FROM meal_slots
+            WHERE id = ?
+        """, (slot_id,))
+
+        conn.commit()
+
+    except Exception:
+        conn.rollback()
+        raise
+
+    finally:
+        conn.close()
+
+    return redirect(
+        url_for("dashboard") + "#slot-management",
+        code=303
+    )
+
+
+# ==========================================================
 # STAFF DASHBOARD
-# ==========================================
+# ==========================================================
 
 @app.route("/dashboard")
 @staff_required
 def dashboard():
 
+    cleanup_expired_slots()
+
     conn = get_connection()
 
     try:
+        slots = conn.execute("""
+            SELECT
+                s.*,
+
+                (
+                    SELECT COUNT(*)
+                    FROM slot_bookings AS b
+                    WHERE b.slot_id = s.id
+                ) AS booked
+
+            FROM meal_slots AS s
+
+            ORDER BY s.start_at, s.id
+        """).fetchall()
+
         registrations = conn.execute("""
             SELECT *
             FROM registrations
@@ -1039,21 +1715,61 @@ def dashboard():
                     THEN 0
                     ELSE 1
                 END,
-                id ASC
+                id
+        """).fetchall()
+
+        slot_registrations = conn.execute("""
+            SELECT *
+            FROM registrations
+
+            WHERE slot_id IS NOT NULL
+
+            ORDER BY
+                slot_id,
+
+                CASE
+                    WHEN status = 'Completed'
+                    THEN 0
+                    ELSE 1
+                END,
+
+                CASE
+                    WHEN category = 'Teacher'
+                    THEN 0
+                    ELSE 1
+                END,
+
+                id
         """).fetchall()
 
     finally:
         conn.close()
 
+    registrations_by_slot = {}
+
+    for person in slot_registrations:
+        slot_id = person["slot_id"]
+
+        registrations_by_slot.setdefault(
+            slot_id,
+            []
+        ).append(person)
+
     return render_template(
         "dashboard.html",
-        registrations=registrations
+        slots=slots,
+        registrations=registrations,
+        registrations_by_slot=registrations_by_slot,
+        now_ist=ist_iso(),
+        now_ist_local=now_ist().strftime(
+            "%Y-%m-%dT%H:%M"
+        )
     )
 
 
-# ==========================================
-# COMPLETE TOKEN
-# ==========================================
+# ==========================================================
+# COMPLETE REGISTRATION
+# ==========================================================
 
 @app.route(
     "/complete/<int:registration_id>",
@@ -1065,85 +1781,79 @@ def complete(registration_id):
     conn = get_connection()
 
     try:
-        cursor = conn.cursor()
-
-        result = cursor.execute("""
+        person = conn.execute("""
             SELECT
-                r.token,
-                r.meal,
+                r.*,
                 p.subscription_json
 
             FROM registrations AS r
 
             LEFT JOIN push_subscriptions AS p
-                ON r.token = p.token
+              ON r.token = p.token
 
             WHERE r.id = ?
         """, (
             registration_id,
         )).fetchone()
 
-        if result is None:
+        if person is None:
             return (
                 "Registration not found.",
                 404
             )
 
-        token = result["token"]
-        meal = result["meal"]
+        token = person["token"]
+        slot_id = person["slot_id"]
 
         subscription_json = (
-            result["subscription_json"]
+            person["subscription_json"]
         )
 
-        cursor.execute("""
+        cursor = conn.execute("""
             UPDATE registrations
+
             SET status = 'Completed'
+
             WHERE id = ?
               AND status = 'Waiting'
         """, (
             registration_id,
         ))
 
-        was_updated = (
-            cursor.rowcount > 0
-        )
+        updated = cursor.rowcount > 0
 
         conn.commit()
 
     finally:
         conn.close()
 
-    if not was_updated:
+    if not updated:
         return redirect(
             url_for("dashboard")
         )
 
     if subscription_json:
         send_push_notification(
-            token=token,
-            subscription_json=(
-                subscription_json
-            ),
-            title=(
-                "QueueLess - You Have Been Served!"
-            ),
-            body=(
+            token,
+            subscription_json,
+            "QueueLess - Completed",
+            (
                 f"Token {token}: You have been served. "
                 "Thank you for using QueueLess!"
             )
         )
 
-    notify_queue_stage(meal)
+    if slot_id is not None:
+        notify_queue_stage(slot_id)
 
     return redirect(
         url_for("dashboard")
     )
 
 
-# ==========================================
+# ==========================================================
 # SERVICE WORKER
-# ==========================================
+# ==========================================================
 
 @app.route("/service-worker.js")
 def service_worker():
@@ -1163,20 +1873,47 @@ def service_worker():
     return response
 
 
-# ==========================================
+# ==========================================================
 # INITIALIZE DATABASE
-# ==========================================
+# ==========================================================
 
-create_table()
+create_tables()
 
 
-# ==========================================
-# RUN APPLICATION
-# ==========================================
+# ==========================================================
+# ONE-TIME RESET COMMAND
+# ==========================================================
 
 if __name__ == "__main__":
+
+    if "--reset-test-data" in sys.argv:
+
+        reset_test_data()
+
+        sys.exit(0)
+
+
+# ==========================================================
+# AUTOMATIC CLEANUP THREAD
+# ==========================================================
+
+cleanup_expired_slots()
+
+threading.Thread(
+    target=cleanup_loop,
+    daemon=True,
+    name="slot-cleanup"
+).start()
+
+
+# ==========================================================
+# START FLASK
+# ==========================================================
+
+if __name__ == "__main__":
+
     app.run(
-        debug=False,
         host="127.0.0.1",
-        port=5000
+        port=5000,
+        debug=False
     )

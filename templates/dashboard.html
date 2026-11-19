@@ -1,525 +1,1345 @@
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QueueLess | Staff Dashboard</title>
 
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+<style>
+:root {
+    --purple: #7044df;
+    --blue: #3869ed;
+    --dark: #29213f;
+    --muted: #77728b;
+    --border: #e8e2f5;
+    --green: #16844e;
+    --red: #bf3449;
+}
 
-    <title>QueueLess - Staff Dashboard</title>
+* { box-sizing: border-box; }
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--dark);
+    background: #f6f4fc;
+}
 
-        body {
-            font-family: Arial, sans-serif;
-            background: #f4f7fb;
-            margin: 0;
-            padding: 20px;
-            color: #1e293b;
-        }
+header {
+    background: linear-gradient(110deg, var(--purple), var(--blue));
+    color: white;
+    padding: 22px 18px;
+}
 
-        .container {
-            max-width: 1450px;
-            margin: auto;
-        }
+.header-inner {
+    max-width: 1200px;
+    margin: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
 
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 15px;
-            margin-bottom: 25px;
-        }
+header h1 { margin: 0; font-size: 28px; }
+header p { margin: 6px 0 0; opacity: .9; }
 
-        h1 {
-            margin: 0 0 8px;
-            color: #1d4ed8;
-        }
+.container {
+    max-width: 1200px;
+    margin: 25px auto;
+    padding: 0 15px 35px;
+}
 
-        .subtitle {
-            margin: 0;
-            color: #64748b;
-        }
+.panel, .slot-card {
+    background: white;
+    border-radius: 18px;
+    padding: 22px;
+    margin-bottom: 22px;
+    box-shadow: 0 8px 25px rgba(65,43,110,.07);
+}
 
-        .logout-btn {
-            background: #dc2626;
-            color: white;
-            border: none;
-            padding: 11px 18px;
-            border-radius: 8px;
-            cursor: pointer;
-        }
+h2 { margin: 0 0 12px; font-size: 22px; }
+h3 { margin: 0; }
 
-        .dashboard-layout {
-            display: grid;
-            grid-template-columns:
-                minmax(0, 3fr) minmax(0, 2fr);
-            gap: 22px;
-            align-items: start;
-        }
+.muted {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
 
-        .waiting-side {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-            min-width: 0;
-        }
+.clock {
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--purple);
+    margin-top: 10px;
+}
 
-        .meal-box,
-        .completed-box {
-            background: white;
-            border-radius: 14px;
-            padding: 20px;
-            box-shadow:
-                0 4px 15px rgba(0, 0, 0, 0.06);
-            min-width: 0;
-        }
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 15px;
+    margin-top: 20px;
+}
 
-        .completed-box {
-            border-top: 4px solid #16a34a;
-        }
+.field label {
+    display: block;
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
 
-        .meal-heading {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 15px;
-        }
+.field input, .field select {
+    width: 100%;
+    padding: 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 11px;
+    font: inherit;
+    background: white;
+    color: var(--dark);
+}
 
-        .meal-heading h2 {
-            margin: 0;
-            font-size: 21px;
-        }
+.field input:focus, .field select:focus {
+    outline: 2px solid #b7a2f5;
+}
 
-        .count {
-            background: #dbeafe;
-            color: #1d4ed8;
-            padding: 7px 12px;
-            border-radius: 20px;
-            font-weight: bold;
-            font-size: 13px;
-        }
+button { font: inherit; cursor: pointer; }
 
-        .completed-count {
-            background: #dcfce7;
-            color: #166534;
-        }
+.primary-button {
+    border: 0;
+    background: linear-gradient(100deg,var(--purple),var(--blue));
+    color: white;
+    padding: 13px 20px;
+    border-radius: 11px;
+    font-weight: 750;
+}
 
-        .table-wrapper {
-            overflow-x: auto;
-        }
+.logout-button {
+    border: 1px solid rgba(255,255,255,.6);
+    border-radius: 11px;
+    padding: 11px 18px;
+    color: white;
+    background: rgba(255,255,255,.15);
+    font-weight: 700;
+}
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            min-width: 440px;
-        }
+.refresh-button {
+    border: 1px solid var(--border);
+    background: #f0eaff;
+    color: var(--purple);
+    border-radius: 10px;
+    padding: 11px 16px;
+    font-weight: 700;
+}
 
-        th,
-        td {
-            padding: 12px 9px;
-            text-align: left;
-            border-bottom: 1px solid #e2e8f0;
-            font-size: 14px;
-        }
+.notice {
+    background: #f1ebff;
+    color: #6240ac;
+    border-radius: 12px;
+    padding: 13px 15px;
+    font-size: 14px;
+    line-height: 1.6;
+    margin-top: 17px;
+}
 
-        th {
-            background: #eff6ff;
-            color: #334155;
-        }
+.summary {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 13px;
+    margin-bottom: 22px;
+}
 
-        .completed-box th {
-            background: #f0fdf4;
-        }
+.summary-item {
+    padding: 20px;
+    border-radius: 15px;
+    background: white;
+    text-align: center;
+    box-shadow: 0 6px 18px rgba(65,43,110,.05);
+}
 
-        .teacher {
-            color: #7c3aed;
-            font-weight: bold;
-        }
+.summary-number {
+    font-size: 31px;
+    font-weight: 850;
+    color: var(--purple);
+}
 
-        .position {
-            font-weight: bold;
-            color: #1d4ed8;
-        }
+.summary-label {
+    margin-top: 5px;
+    color: var(--muted);
+    font-size: 13px;
+}
 
-        .complete-btn {
-            background: #16a34a;
-            color: white;
-            border: none;
-            padding: 9px 13px;
-            border-radius: 7px;
-            cursor: pointer;
-        }
+.section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 17px;
+}
 
-        .complete-btn:hover {
-            background: #15803d;
-        }
+.slot-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 20px;
+}
 
-        .complete-btn:disabled {
-            background: #94a3b8;
-            cursor: default;
-        }
+.slot-card { margin: 0; min-width: 0; }
 
-        .completed-status {
-            color: #16a34a;
-            font-weight: bold;
-        }
+.slot-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 17px;
+}
 
-        .empty {
-            background: #f8fafc;
-            padding: 22px;
-            border-radius: 10px;
-            text-align: center;
-            color: #64748b;
-        }
+.slot-name { font-size: 22px; font-weight: 800; }
 
-        .refresh-indicator {
-            font-size: 13px;
-            color: #64748b;
-            margin-top: 8px;
-        }
+.slot-id {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 5px;
+}
 
-        @media (max-width: 850px) {
-            .dashboard-layout {
-                grid-template-columns: 1fr;
-            }
-        }
+.badge {
+    border-radius: 25px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 750;
+}
 
-        @media (max-width: 600px) {
-            body {
-                padding: 12px;
-            }
+.badge.active { background: #e0f7e9; color: #137548; }
+.badge.upcoming { background: #e5eeff; color: #3158b6; }
+.badge.ended { background: #edf0f4; color: #626b78; }
+.badge.restricted { background: #ffe8eb; color: #ad3448; }
 
-            .meal-box,
-            .completed-box {
-                padding: 14px;
-            }
+.time-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
 
-            .meal-heading h2 {
-                font-size: 18px;
-            }
-        }
-    </style>
+.time-box {
+    padding: 12px;
+    background: #f8f6ff;
+    border-radius: 11px;
+}
+
+.time-label {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+
+.time-value {
+    font-weight: 700;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.countdown-box {
+    margin-top: 15px;
+    padding: 17px;
+    border-radius: 13px;
+    background: #eeeaff;
+    text-align: center;
+}
+
+.countdown-label { font-size: 13px; color: #65538d; }
+
+.countdown-value {
+    font-size: 33px;
+    font-weight: 850;
+    color: var(--purple);
+    margin: 8px 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.countdown-description {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 9px;
+    margin-top: 15px;
+}
+
+.stat {
+    padding: 12px 6px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    text-align: center;
+}
+
+.stat-number {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--blue);
+}
+
+.stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 5px;
+}
+
+.capacity {
+    margin-top: 15px;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.capacity-track {
+    height: 9px;
+    border-radius: 10px;
+    background: #eae5f4;
+    margin-top: 9px;
+    overflow: hidden;
+}
+
+.capacity-fill {
+    height: 100%;
+    background: linear-gradient(90deg,var(--purple),var(--blue));
+    border-radius: inherit;
+}
+
+.queue-section { margin-top: 23px; }
+
+.queue-section h3 {
+    font-size: 16px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 12px;
+}
+
+.completed-heading { color: var(--green); }
+.waiting-heading { color: var(--blue); }
+
+.table-scroll { overflow-x: auto; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+th {
+    text-align: left;
+    background: #f8f6ff;
+    color: #635d73;
+    padding: 11px 8px;
+    white-space: nowrap;
+}
+
+td {
+    padding: 11px 8px;
+    border-bottom: 1px solid #f1edf8;
+    vertical-align: middle;
+}
+
+.teacher-label { font-weight: 750; color: #7540d1; }
+.completed-label { color: var(--green); font-weight: 750; }
+
+.complete-button {
+    background: var(--green);
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 11px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.empty {
+    padding: 14px;
+    border-radius: 10px;
+    background: #faf9fd;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.slot-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    margin-top: 22px;
+    padding-top: 17px;
+}
+
+.slot-actions button {
+    padding: 10px 13px;
+    border-radius: 9px;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.restrict-button {
+    background: #fff2d9;
+    color: #9b641b;
+    border: 1px solid #f1d396;
+}
+
+.delete-button {
+    background: #ffecef;
+    color: var(--red);
+    border: 1px solid #f4c8d0;
+}
+
+.empty-dashboard {
+    background: white;
+    border: 2px dashed var(--border);
+    border-radius: 18px;
+    padding: 45px 20px;
+    text-align: center;
+    color: var(--muted);
+}
+
+@media (max-width: 950px) {
+    .form-grid { grid-template-columns: repeat(2,1fr); }
+    .slot-grid { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 550px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .panel, .slot-card { padding: 17px; }
+    .summary { gap: 7px; }
+    .summary-item { padding: 14px 5px; }
+    .summary-number { font-size: 24px; }
+    .countdown-value { font-size: 29px; }
+    header h1 { font-size: 24px; }
+}
+</style>
 </head>
 
 <body>
 
-    <div class="container">
-
-        <!-- DASHBOARD HEADER -->
-
-        <div class="header">
-
-            <div>
-                <h1>QueueLess Dashboard</h1>
-
-                <p class="subtitle">
-                    Smart Mess Queue Management
-                </p>
-
-                <p class="refresh-indicator">
-                    Live dashboard - refreshes every 5 seconds
-                </p>
-            </div>
-
-            <form action="{{ url_for('staff_logout') }}"
-                  method="POST">
-
-                <input
-                    type="hidden"
-                    name="csrf_token"
-                    value="{{ csrf_token() }}">
-
-                <button
-                    class="logout-btn"
-                    type="submit">
-                    Logout
-                </button>
-
-            </form>
-
+<header>
+    <div class="header-inner">
+        <div>
+            <h1>QueueLess Staff Dashboard</h1>
+            <p>Smart Mess Queue Management</p>
         </div>
 
-        <!-- COMPLETED REGISTRATIONS -->
+        <form action="{{ url_for('staff_logout') }}" method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="logout-button" type="submit">Logout</button>
+        </form>
+    </div>
+</header>
 
-        {% set completed_registrations = (
-            registrations
-            | selectattr("status", "equalto", "Completed")
-            | list
-        ) %}
+<main class="container">
 
-        <div class="dashboard-layout">
+    <!-- CURRENT IST CLOCK -->
+    <section class="panel">
+        <h2>Current Indian Date & Time</h2>
+        <p class="muted">All meal slots use Indian Standard Time.</p>
+        <div class="clock" id="ist-clock">Loading...</div>
+        <p class="muted">Asia/Kolkata (IST, UTC+05:30)</p>
+    </section>
 
-            <!-- LEFT: WAITING MEAL QUEUES -->
+    <!-- CREATE SLOT -->
+    <section class="panel">
+        <h2>Create New Meal Slot</h2>
 
-            <div class="waiting-side">
+        <p class="muted">
+            Create Breakfast, Lunch or Dinner slots.
+            Slots of the same meal can overlap.
+            A maximum of 3 slots may run simultaneously.
+        </p>
 
-                {% for meal_name in [
-                    "Breakfast",
-                    "Lunch",
-                    "Dinner"
-                ] %}
+        <form
+            action="{{ url_for('create_slot') }}"
+            method="POST"
+            id="create-slot-form">
 
-                    {% set waiting_registrations = (
-                        registrations
-                        | selectattr("meal", "equalto", meal_name)
-                        | selectattr("status", "equalto", "Waiting")
-                        | list
-                    ) %}
+            <input type="hidden"
+                   name="csrf_token"
+                   value="{{ csrf_token() }}">
 
-                    <section class="meal-box">
+            <div class="form-grid">
 
-                        <div class="meal-heading">
+                <div class="field">
+                    <label for="meal">Meal</label>
+                    <select id="meal" name="meal" required>
+                        <option value="Breakfast">Breakfast</option>
+                        <option value="Lunch">Lunch</option>
+                        <option value="Dinner">Dinner</option>
+                    </select>
+                </div>
 
-                            <h2>
-                                {% if meal_name == "Breakfast" %}
-                                    ☕ Breakfast Queue
-                                {% elif meal_name == "Lunch" %}
-                                    🍽️ Lunch Queue
-                                {% else %}
-                                    🌙 Dinner Queue
-                                {% endif %}
-                            </h2>
+                <div class="field">
+                    <label for="start-at">Start Date & Time (IST)</label>
+                    <input
+                        id="start-at"
+                        name="start_at"
+                        type="datetime-local"
+                        step="60"
+                        required>
+                </div>
 
-                            <span class="count">
-                                {{ waiting_registrations | length }}
-                                Waiting
-                            </span>
+                <div class="field">
+                    <label for="end-at">End Date & Time (IST)</label>
+                    <input
+                        id="end-at"
+                        name="end_at"
+                        type="datetime-local"
+                        step="60"
+                        required>
+                </div>
 
-                        </div>
-
-                        {% if waiting_registrations %}
-
-                            <div class="table-wrapper">
-
-                                <table>
-
-                                    <thead>
-                                        <tr>
-                                            <th>Position</th>
-                                            <th>Token</th>
-                                            <th>Name</th>
-                                            <th>Category</th>
-                                            <th>Action</th>
-                                        </tr>
-                                    </thead>
-
-                                    <tbody>
-
-                                        {% for person in waiting_registrations %}
-
-                                            <tr>
-
-                                                <td class="position">
-                                                    {{ loop.index }}
-                                                </td>
-
-                                                <td>
-                                                    {{ person["token"] }}
-                                                </td>
-
-                                                <td>
-                                                    {{ person["name"] }}
-                                                </td>
-
-                                                <td>
-
-                                                    {% if person["category"] == "Teacher" %}
-
-                                                        <span class="teacher">
-                                                            Teacher
-                                                        </span>
-
-                                                    {% else %}
-
-                                                        Student
-
-                                                    {% endif %}
-
-                                                </td>
-
-                                                <td>
-
-                                                    <form
-                                                        action="{{ url_for('complete', registration_id=person['id']) }}"
-                                                        method="POST">
-
-                                                        <input
-                                                            type="hidden"
-                                                            name="csrf_token"
-                                                            value="{{ csrf_token() }}">
-
-                                                        <button
-                                                            class="complete-btn"
-                                                            type="submit">
-                                                            Complete
-                                                        </button>
-
-                                                    </form>
-
-                                                </td>
-
-                                            </tr>
-
-                                        {% endfor %}
-
-                                    </tbody>
-
-                                </table>
-
-                            </div>
-
-                        {% else %}
-
-                            <div class="empty">
-                                No waiting tokens for
-                                {{ meal_name }}.
-                            </div>
-
-                        {% endif %}
-
-                    </section>
-
-                {% endfor %}
+                <div class="field">
+                    <label for="capacity">Maximum Registrations</label>
+                    <input
+                        id="capacity"
+                        name="capacity"
+                        type="number"
+                        min="1"
+                        max="10000"
+                        value="50"
+                        required>
+                </div>
 
             </div>
 
-            <!-- RIGHT: COMPLETED TOKENS -->
+            <div class="notice">
+                Start time must be in the future.
+                The date/time picker updates automatically
+                using Indian Standard Time.
+                Each slot has its own capacity and queue.
+            </div>
 
-            <section class="completed-box">
+            <div style="margin-top:20px">
+                <button class="primary-button" type="submit">
+                    Create Meal Slot
+                </button>
+            </div>
 
-                <div class="meal-heading">
+        </form>
+    </section>
 
-                    <h2>
-                        ✅ Completed Tokens
-                    </h2>
+    <!-- SUMMARY -->
+    {% set ns = namespace(waiting=0, completed=0) %}
 
-                    <span class="count completed-count">
-                        {{ completed_registrations | length }}
-                        Completed
+    {% for slot in slots %}
+        {% set people = registrations_by_slot.get(slot['id'], []) %}
+        {% for person in people %}
+            {% if person['status'] == 'Waiting' %}
+                {% set ns.waiting = ns.waiting + 1 %}
+            {% elif person['status'] == 'Completed' %}
+                {% set ns.completed = ns.completed + 1 %}
+            {% endif %}
+        {% endfor %}
+    {% endfor %}
+
+    <section class="summary">
+
+        <div class="summary-item">
+            <div class="summary-number" id="active-slot-total">0 / 3</div>
+            <div class="summary-label">Active Slots</div>
+        </div>
+
+        <div class="summary-item">
+            <div class="summary-number">{{ ns.waiting }}</div>
+            <div class="summary-label">Waiting People</div>
+        </div>
+
+        <div class="summary-item">
+            <div class="summary-number">{{ ns.completed }}</div>
+            <div class="summary-label">Completed People</div>
+        </div>
+
+    </section>
+
+    <!-- ALL SLOTS -->
+    <section id="slot-management">
+
+        <div class="section-heading">
+            <div>
+                <h2>Meal Slots & Registered People</h2>
+                <p class="muted">
+                    Every slot has its own queue.
+                    Waiting teachers receive priority
+                    over waiting students.
+                </p>
+            </div>
+
+            <button
+                class="refresh-button"
+                id="refresh-dashboard"
+                type="button">
+                Refresh Dashboard
+            </button>
+        </div>
+
+        {% if slots %}
+
+        <div class="slot-grid">
+
+        {% for slot in slots %}
+
+            {% set people = registrations_by_slot.get(slot['id'], []) %}
+
+            {% set completed_people = (
+                people
+                | selectattr('status', 'equalto', 'Completed')
+                | list
+            ) %}
+
+            {% set waiting_people = (
+                people
+                | selectattr('status', 'equalto', 'Waiting')
+                | list
+            ) %}
+
+            <article
+                class="slot-card"
+                data-start="{{ slot['start_at'] }}"
+                data-end="{{ slot['end_at'] }}"
+                data-restricted="{{ slot['restricted'] }}">
+
+                <div class="slot-heading">
+                    <div>
+                        <h3 class="slot-name">
+                            {% if slot['meal'] == 'Breakfast' %}
+                                ☕
+                            {% elif slot['meal'] == 'Lunch' %}
+                                🍽️
+                            {% else %}
+                                🌙
+                            {% endif %}
+                            {{ slot['meal'] }}
+                        </h3>
+
+                        <div class="slot-id">
+                            Slot #{{ slot['id'] }}
+                        </div>
+                    </div>
+
+                    <span class="badge upcoming slot-status">
+                        Checking...
                     </span>
+                </div>
+
+                <!-- SLOT TIMES -->
+                <div class="time-grid">
+
+                    <div class="time-box">
+                        <div class="time-label">Start Time</div>
+                        <div class="time-value slot-start-text">
+                            {{ slot['start_at'] }}
+                        </div>
+                    </div>
+
+                    <div class="time-box">
+                        <div class="time-label">End Time</div>
+                        <div class="time-value slot-end-text">
+                            {{ slot['end_at'] }}
+                        </div>
+                    </div>
 
                 </div>
 
-                {% if completed_registrations %}
+                <!-- COUNTDOWN -->
+                <div class="countdown-box">
+                    <div class="countdown-label">
+                        Time Remaining
+                    </div>
 
-                    <div class="table-wrapper">
+                    <div class="countdown-value">
+                        00:00:00
+                    </div>
 
+                    <div class="countdown-description">
+                        Calculating...
+                    </div>
+                </div>
+
+                <!-- STATS -->
+                <div class="stats">
+
+                    <div class="stat">
+                        <div class="stat-number">
+                            {{ people | length }}
+                        </div>
+                        <div class="stat-label">Registered</div>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-number">
+                            {{ completed_people | length }}
+                        </div>
+                        <div class="stat-label">Completed</div>
+                    </div>
+
+                    <div class="stat">
+                        <div class="stat-number">
+                            {{ waiting_people | length }}
+                        </div>
+                        <div class="stat-label">Waiting</div>
+                    </div>
+
+                </div>
+
+                <!-- CAPACITY -->
+                <div class="capacity">
+                    <strong>Capacity:</strong>
+                    {{ slot['booked'] }} / {{ slot['capacity'] }}
+
+                    <div class="capacity-track">
+                        <div
+                            class="capacity-fill"
+                            data-booked="{{ slot['booked'] }}"
+                            data-capacity="{{ slot['capacity'] }}">
+                        </div>
+                    </div>
+
+                    <p>
+                        Remaining:
+                        <strong>
+                            {{ [slot['capacity'] - slot['booked'], 0] | max }}
+                        </strong>
+                    </p>
+                </div>
+
+                <!-- COMPLETED PEOPLE -->
+                <div class="queue-section">
+                    <h3 class="completed-heading">
+                        ✓ Completed People
+                    </h3>
+
+                    {% if completed_people %}
+
+                    <div class="table-scroll">
                         <table>
-
                             <thead>
                                 <tr>
                                     <th>Token</th>
                                     <th>Name</th>
-                                    <th>Meal</th>
+                                    <th>Category</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
 
                             <tbody>
-
-                                {% for person in completed_registrations %}
-
-                                    <tr>
-
-                                        <td>
-                                            {{ person["token"] }}
-                                        </td>
-
-                                        <td>
-                                            {{ person["name"] }}
-                                        </td>
-
-                                        <td>
-                                            {{ person["meal"] }}
-                                        </td>
-
-                                        <td>
-                                            <span class="completed-status">
-                                                ✓ Done
-                                            </span>
-                                        </td>
-
-                                    </tr>
-
+                                {% for person in completed_people %}
+                                <tr>
+                                    <td>{{ person['token'] }}</td>
+                                    <td>{{ person['name'] }}</td>
+                                    <td>{{ person['category'] }}</td>
+                                    <td class="completed-label">
+                                        Completed
+                                    </td>
+                                </tr>
                                 {% endfor %}
-
                             </tbody>
-
                         </table>
-
                     </div>
 
-                {% else %}
-
+                    {% else %}
                     <div class="empty">
-                        No completed tokens yet.
+                        No completed people yet.
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- WAITING PEOPLE -->
+                <div class="queue-section">
+                    <h3 class="waiting-heading">
+                        Waiting Queue — Priority Order
+                    </h3>
+
+                    {% if waiting_people %}
+
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Token</th>
+                                    <th>Name</th>
+                                    <th>Category</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {% for person in waiting_people %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>{{ person['token'] }}</td>
+                                    <td>{{ person['name'] }}</td>
+
+                                    <td>
+                                        {% if person['category'] == 'Teacher' %}
+                                            <span class="teacher-label">
+                                                Teacher
+                                            </span>
+                                        {% else %}
+                                            Student
+                                        {% endif %}
+                                    </td>
+
+                                    <td>
+                                        <form
+                                            action="{{ url_for('complete', registration_id=person['id']) }}"
+                                            method="POST">
+
+                                            <input
+                                                type="hidden"
+                                                name="csrf_token"
+                                                value="{{ csrf_token() }}">
+
+                                            <button
+                                                class="complete-button"
+                                                type="submit">
+                                                Complete
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
                     </div>
 
-                {% endif %}
+                    {% else %}
+                    <div class="empty">
+                        No people waiting in this slot.
+                    </div>
+                    {% endif %}
+                </div>
 
-            </section>
+                <!-- SLOT ACTIONS -->
+                <div class="slot-actions">
+
+                    <form
+                        action="{{ url_for('restrict_slot', slot_id=slot['id']) }}"
+                        method="POST">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}">
+
+                        <button
+                            class="restrict-button"
+                            type="submit">
+
+                            {% if slot['restricted'] %}
+                                Reopen Registration
+                            {% else %}
+                                Restrict Registration
+                            {% endif %}
+                        </button>
+                    </form>
+
+                    <form
+                        action="{{ url_for('delete_slot', slot_id=slot['id']) }}"
+                        method="POST"
+                        class="delete-slot-form">
+
+                        <input
+                            type="hidden"
+                            name="csrf_token"
+                            value="{{ csrf_token() }}">
+
+                        <button
+                            class="delete-button"
+                            type="submit">
+                            Delete Slot
+                        </button>
+                    </form>
+
+                </div>
+
+            </article>
+
+        {% endfor %}
 
         </div>
 
-    </div>
+        {% else %}
 
-    <!-- AUTOMATIC DASHBOARD REFRESH -->
+        <div class="empty-dashboard">
+            <h3>No Meal Slots Created Yet</h3>
+            <p>
+                Create your first Breakfast, Lunch,
+                or Dinner slot above.
+            </p>
+        </div>
 
-    <script>
-        "use strict";
+        {% endif %}
 
-        // Prevent refreshing while a form is submitting.
+    </section>
+</main>
 
-        let formSubmitting = false;
+<script>
+"use strict";
 
-        const dashboardForms =
-            document.querySelectorAll("form");
+(function () {
 
-        dashboardForms.forEach(function (form) {
+    const IST_ZONE = "Asia/Kolkata";
 
-            form.addEventListener(
-                "submit",
-                function () {
+    const clockElement =
+        document.getElementById("ist-clock");
 
-                    formSubmitting = true;
+    const startInput =
+        document.getElementById("start-at");
 
-                    const button =
-                        form.querySelector(
-                            'button[type="submit"]'
-                        );
+    const endInput =
+        document.getElementById("end-at");
 
-                    if (button) {
-                        button.disabled = true;
-                    }
+    const createForm =
+        document.getElementById("create-slot-form");
 
-                }
-            );
+    const slotCards =
+        document.querySelectorAll(".slot-card");
 
+    // ======================================
+    // IST CLOCK
+    // ======================================
+
+    const clockFormatter =
+        new Intl.DateTimeFormat("en-IN", {
+            timeZone: IST_ZONE,
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: true
         });
 
-        // Refresh every 5 seconds when tab is visible.
+    function updateClock() {
+        clockElement.textContent =
+            clockFormatter.format(new Date());
+    }
 
-        setInterval(function () {
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // ======================================
+    // IST DATE HELPERS
+    // ======================================
+
+    const inputFormatter =
+        new Intl.DateTimeFormat("en-GB", {
+            timeZone: IST_ZONE,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23"
+        });
+
+    function getISTInputValue(date) {
+        const parts = inputFormatter.formatToParts(date);
+        const values = {};
+
+        parts.forEach(part => {
+            values[part.type] = part.value;
+        });
+
+        return (
+            values.year + "-" +
+            values.month + "-" +
+            values.day + "T" +
+            values.hour + ":" +
+            values.minute
+        );
+    }
+
+    function parseISTInput(value) {
+        if (!value) return null;
+
+        const date = new Date(value + ":00+05:30");
+
+        if (Number.isNaN(date.getTime())) {
+            return null;
+        }
+
+        return date;
+    }
+
+    function nextFullMinute(date) {
+        return new Date(
+            Math.floor(date.getTime() / 60000) * 60000
+            + 60000
+        );
+    }
+
+    // ======================================
+    // INITIAL DATE VALUES
+    // ======================================
+
+    function initializeInputs() {
+        const start = new Date(
+            nextFullMinute(new Date()).getTime()
+            + 60000
+        );
+
+        const end = new Date(
+            start.getTime() + 60 * 60000
+        );
+
+        startInput.value = getISTInputValue(start);
+        endInput.value = getISTInputValue(end);
+    }
+
+    initializeInputs();
+
+    // ======================================
+    // DYNAMIC MINIMUM DATE/TIME
+    // ======================================
+
+    function updateMinimumTimes() {
+        const minimumStartDate = nextFullMinute(
+            new Date()
+        );
+
+        const minimumStart = getISTInputValue(
+            minimumStartDate
+        );
+
+        startInput.min = minimumStart;
+
+        if (
+            startInput.value &&
+            startInput.value < minimumStart
+        ) {
+            startInput.setCustomValidity(
+                "Choose a future start time."
+            );
+        } else {
+            startInput.setCustomValidity("");
+        }
+
+        const start = parseISTInput(startInput.value);
+
+        if (start) {
+            const minimumEnd = new Date(
+                start.getTime() + 60000
+            );
+
+            endInput.min = getISTInputValue(
+                minimumEnd
+            );
+        } else {
+            endInput.min = minimumStart;
+        }
+    }
+
+    updateMinimumTimes();
+    setInterval(updateMinimumTimes, 1000);
+
+    // ======================================
+    // UPDATE END TIME WHEN START CHANGES
+    // ======================================
+
+    startInput.addEventListener("change", function () {
+        const start = parseISTInput(startInput.value);
+        const end = parseISTInput(endInput.value);
+
+        updateMinimumTimes();
+
+        if (!start) return;
+
+        if (!end || end <= start) {
+            const newEnd = new Date(
+                start.getTime() + 60 * 60000
+            );
+
+            endInput.value = getISTInputValue(newEnd);
+        }
+    });
+
+    // ======================================
+    // FORM VALIDATION
+    // ======================================
+
+    createForm.addEventListener("submit", function (event) {
+        updateMinimumTimes();
+
+        const start = parseISTInput(startInput.value);
+        const end = parseISTInput(endInput.value);
+        const now = new Date();
+
+        if (!start || !end) {
+            event.preventDefault();
+            alert("Enter valid start and end times.");
+            return;
+        }
+
+        if (start.getTime() <= now.getTime()) {
+            event.preventDefault();
+            alert("Please select a future start time.");
+            return;
+        }
+
+        if (end <= start) {
+            event.preventDefault();
+            alert("End time must be after start time.");
+            return;
+        }
+
+        if (
+            end.getTime() - start.getTime()
+            > 12 * 60 * 60 * 1000
+        ) {
+            event.preventDefault();
+            alert("A meal slot cannot exceed 12 hours.");
+            return;
+        }
+
+        // The backend checks the maximum of
+        // three simultaneous overlapping slots.
+    });
+
+    // ======================================
+    // SLOT DATE FORMATTING
+    // ======================================
+
+    const slotDateFormatter =
+        new Intl.DateTimeFormat("en-IN", {
+            timeZone: IST_ZONE,
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+        });
+
+    function parseSlotDate(value) {
+        if (!value) return new Date(NaN);
+
+        const text = value.trim();
+
+        if (/Z$|[+-]\d{2}:\d{2}$/.test(text)) {
+            return new Date(text);
+        }
+
+        return new Date(
+            text.replace(" ", "T") + "+05:30"
+        );
+    }
+
+    function formatSlotDate(date) {
+        if (Number.isNaN(date.getTime())) {
+            return "Invalid date";
+        }
+
+        return slotDateFormatter.format(date);
+    }
+
+    // ======================================
+    // COUNTDOWN
+    // ======================================
+
+    function formatCountdown(milliseconds) {
+        const totalSeconds = Math.max(
+            0,
+            Math.ceil(milliseconds / 1000)
+        );
+
+        const hours = Math.floor(totalSeconds / 3600);
+        const minutes = Math.floor(
+            (totalSeconds % 3600) / 60
+        );
+        const seconds = totalSeconds % 60;
+
+        return [hours, minutes, seconds]
+            .map(number => String(number).padStart(2, "0"))
+            .join(":");
+    }
+
+    function updateSlotCountdowns() {
+        const now = Date.now();
+        let activeCount = 0;
+
+        slotCards.forEach(card => {
+            const start = parseSlotDate(card.dataset.start);
+            const end = parseSlotDate(card.dataset.end);
+
+            const restricted =
+                card.dataset.restricted === "1" ||
+                card.dataset.restricted === "True" ||
+                card.dataset.restricted === "true";
+
+            const badge =
+                card.querySelector(".slot-status");
+
+            const countdown =
+                card.querySelector(".countdown-value");
+
+            const description =
+                card.querySelector(".countdown-description");
+
+            const startText =
+                card.querySelector(".slot-start-text");
+
+            const endText =
+                card.querySelector(".slot-end-text");
+
+            startText.textContent = formatSlotDate(start);
+            endText.textContent = formatSlotDate(end);
+
+            badge.className = "badge slot-status";
 
             if (
-                !document.hidden &&
-                !formSubmitting
+                Number.isNaN(start.getTime()) ||
+                Number.isNaN(end.getTime())
             ) {
-                window.location.reload();
+                badge.textContent = "Invalid Time";
+                badge.classList.add("restricted");
+                countdown.textContent = "--:--:--";
+                description.textContent = "Check slot dates.";
+                return;
             }
 
-        }, 5000);
-    </script>
+            if (now < start.getTime()) {
+                badge.textContent = restricted
+                    ? "Restricted"
+                    : "Upcoming";
+
+                badge.classList.add(
+                    restricted ? "restricted" : "upcoming"
+                );
+
+                countdown.textContent = formatCountdown(
+                    start.getTime() - now
+                );
+
+                description.textContent =
+                    "Time until slot opens.";
+
+            } else if (now < end.getTime()) {
+                activeCount++;
+
+                badge.textContent = restricted
+                    ? "Restricted"
+                    : "Active";
+
+                badge.classList.add(
+                    restricted ? "restricted" : "active"
+                );
+
+                countdown.textContent = formatCountdown(
+                    end.getTime() - now
+                );
+
+                description.textContent = restricted
+                    ? "Registration restricted."
+                    : "Time until registration closes.";
+
+            } else {
+                badge.textContent = "Ended";
+                badge.classList.add("ended");
+
+                const cleanupTime =
+                    end.getTime() + 30 * 60000;
+
+                countdown.textContent = formatCountdown(
+                    cleanupTime - now
+                );
+
+                description.textContent =
+                    now < cleanupTime
+                        ? "Time until scheduled cleanup."
+                        : "Cleanup is due.";
+            }
+        });
+
+        document.getElementById(
+            "active-slot-total"
+        ).textContent = activeCount + " / 3";
+    }
+
+    updateSlotCountdowns();
+
+    setInterval(updateSlotCountdowns, 1000);
+
+    // ======================================
+    // CAPACITY BARS
+    // ======================================
+
+    document.querySelectorAll(
+        ".capacity-fill"
+    ).forEach(bar => {
+        const booked = Number(bar.dataset.booked) || 0;
+        const capacity = Number(bar.dataset.capacity) || 0;
+
+        const percentage = capacity > 0
+            ? Math.min(
+                100,
+                Math.max(0, booked / capacity * 100)
+            )
+            : 0;
+
+        bar.style.width = percentage + "%";
+    });
+
+    // ======================================
+    // DELETE CONFIRMATION
+    // ======================================
+
+    document.querySelectorAll(
+        ".delete-slot-form"
+    ).forEach(form => {
+        form.addEventListener("submit", function (event) {
+            const confirmed = window.confirm(
+                "Delete this meal slot and ALL its registrations? " +
+                "This cannot be undone."
+            );
+
+            if (!confirmed) {
+                event.preventDefault();
+            }
+        });
+    });
+
+    // ======================================
+    // REFRESH DASHBOARD
+    // ======================================
+
+    document.getElementById(
+        "refresh-dashboard"
+    ).addEventListener("click", function () {
+        window.location.reload();
+    });
+
+    // ======================================
+    // AUTOMATIC REFRESH
+    // ======================================
+
+    let formIsBeingEdited = false;
+
+    createForm.addEventListener("input", function () {
+        formIsBeingEdited = true;
+    });
+
+    createForm.addEventListener("change", function () {
+        formIsBeingEdited = true;
+    });
+
+    setInterval(function () {
+        if (document.hidden || formIsBeingEdited) {
+            return;
+        }
+
+        window.location.reload();
+    }, 15000);
+
+})();
+</script>
 
 </body>
-
 </html>

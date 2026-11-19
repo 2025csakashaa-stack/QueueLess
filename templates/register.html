@@ -2,1360 +2,1703 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<meta name="referrer" content="no-referrer">
+<title>QueueLess | Meal Registration</title>
 
-    <meta name="csrf-token"
-          content="{{ csrf_token() }}">
+<style>
+:root {
+    --purple: #7044df;
+    --blue: #3869ed;
+    --dark: #29213f;
+    --muted: #77728b;
+    --border: #e8e2f5;
+    --green: #15844f;
+    --red: #b83a4b;
+}
 
-    <meta name="referrer"
-          content="no-referrer">
+* {
+    box-sizing: border-box;
+}
 
-    <title>QueueLess - Meal Registration</title>
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: var(--dark);
+    background:
+        radial-gradient(circle at 10% 15%, #eee1ff, transparent 36%),
+        radial-gradient(circle at 90% 45%, #dfeaff, transparent 40%),
+        #f8f6ff;
+}
 
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='css/style.css') }}">
+header {
+    padding: 32px 18px 76px;
+    text-align: center;
+    color: white;
+    background: linear-gradient(120deg, #7044df, #3869ed);
+}
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+header h1 {
+    margin: 0;
+    font-size: 38px;
+    letter-spacing: -1px;
+}
 
-        body {
-            background: #f1f5f9;
-            font-family: Arial, sans-serif;
-            margin: 0;
-            color: #1e293b;
-        }
+header p {
+    margin: 10px 0 0;
+    opacity: .93;
+}
 
-        .registration-card {
-            max-width: 500px;
-            margin: 35px auto;
-            padding: 26px;
-            background: white;
-            border-radius: 16px;
-            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
-        }
+.container {
+    max-width: 760px;
+    margin: -46px auto 35px;
+    padding: 0 15px;
+    position: relative;
+}
 
-        .registration-card h2 {
-            color: #174ea6;
-            margin-bottom: 12px;
-        }
+.card {
+    padding: 25px;
+    margin-bottom: 19px;
+    border-radius: 22px;
+    background: white;
+    box-shadow: 0 12px 32px rgba(66, 44, 120, .09);
+}
 
-        .registration-card label {
-            display: block;
-            margin-top: 18px;
-            margin-bottom: 7px;
-            font-weight: bold;
-            color: #334155;
-        }
+h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+}
 
-        .registration-card input,
-        .registration-card select {
-            width: 100%;
-            padding: 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 16px;
-        }
+h3 {
+    margin: 0;
+}
 
-        .registration-card button {
-            width: 100%;
-            margin-top: 20px;
-            padding: 13px;
-            border: none;
-            border-radius: 8px;
-            background: #174ea6;
-            color: white;
-            font-size: 16px;
-            font-weight: bold;
-            cursor: pointer;
-        }
+.subtitle {
+    margin: 0 0 19px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
 
-        .registration-card button:hover {
-            background: #123d83;
-        }
+.field-label {
+    display: block;
+    margin: 17px 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+}
 
-        .registration-card button:disabled {
-            background: #64748b;
-            cursor: default;
-        }
+.text-input {
+    display: block;
+    width: 100%;
+    padding: 14px 15px;
+    border: 1.5px solid var(--border);
+    border-radius: 13px;
+    outline: none;
+    font: inherit;
+    transition: .2s;
+}
 
-        .teacher-code-field {
-            display: none;
-        }
+.text-input:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 4px rgba(112, 68, 223, .10);
+}
 
-        .token-box {
-            text-align: center;
-            padding: 12px 0;
-        }
+.choice-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
 
-        .token-number {
-            font-size: 44px;
-            font-weight: bold;
-            color: #174ea6;
-            margin: 20px 0;
-        }
+.category-choice {
+    display: block;
+    position: relative;
+    padding: 16px 10px;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    text-align: center;
+    font-weight: 700;
+    background: #fbfaff;
+    cursor: pointer;
+    transition: .2s;
+}
 
-        .status {
-            display: inline-block;
-            padding: 10px 16px;
-            border-radius: 20px;
-            background: #fef3c7;
-            color: #92400e;
-            font-weight: bold;
-        }
+.category-choice input,
+.meal-choice input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
 
-        .status.completed {
-            background: #d1fae5;
-            color: #065f46;
-        }
+.category-choice.selected {
+    border-color: var(--purple);
+    color: #5e32bd;
+    background: #efe9ff;
+}
 
-        .message {
-            margin-top: 15px;
-            color: #475569;
-            line-height: 1.6;
-        }
+.category-choice:focus-within,
+.meal-choice:focus-within {
+    outline: 3px solid #b9a1ff;
+    outline-offset: 2px;
+}
 
-        .secondary-link {
-            display: block;
-            margin-top: 25px;
-            text-align: center;
-        }
+.meal-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+}
 
-        .notification-message {
-            font-size: 14px;
-            margin-top: 12px;
-            color: #475569;
-            overflow-wrap: anywhere;
-        }
+.meal-choice {
+    display: block;
+    position: relative;
+    padding: 17px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    background: #fcfbff;
+    cursor: pointer;
+    transition: .2s;
+}
 
-        .tracking-section {
-            margin-top: 24px;
-            padding: 18px;
-            border: 1px solid #bfdbfe;
-            border-radius: 12px;
-            background: #eff6ff;
-            text-align: center;
-        }
+.meal-choice:hover {
+    border-color: #b6a1ef;
+}
 
-        .tracking-section h3 {
-            margin: 0 0 8px;
-            color: #174ea6;
-            font-size: 17px;
-        }
+.meal-choice.selected {
+    border-color: var(--purple);
+    background: #f0eaff;
+}
 
-        .tracking-section p {
-            font-size: 14px;
-            line-height: 1.5;
-            color: #475569;
-        }
+.meal-name {
+    display: block;
+    font-size: 18px;
+    font-weight: 750;
+    margin-bottom: 8px;
+}
 
-        .tracking-url {
-            width: 100%;
-            margin-top: 10px;
-            padding: 11px;
-            border: 1px solid #bfdbfe;
-            border-radius: 8px;
-            background: white;
-            color: #334155;
-            font-size: 13px;
-            overflow-wrap: anywhere;
-        }
+.meal-detail {
+    display: block;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.8;
+}
 
-        .registration-card .copy-link-button {
-            margin-top: 12px;
-            background: #0f766e;
-        }
+.meal-timer {
+    display: block;
+    margin-top: 10px;
+    font-size: 21px;
+    font-weight: 800;
+    color: var(--purple);
+    font-variant-numeric: tabular-nums;
+}
 
-        .registration-card .copy-link-button:hover {
-            background: #115e59;
-        }
+.notice {
+    padding: 14px;
+    border-radius: 13px;
+    margin-bottom: 18px;
+    background: #f2edff;
+    color: #6340b0;
+    font-size: 14px;
+    line-height: 1.6;
+}
 
-        .copy-message {
-            min-height: 20px;
-            margin-top: 10px;
-            font-size: 14px;
-            color: #065f46;
-            overflow-wrap: anywhere;
-        }
+.notice.success {
+    background: #e5f7ed;
+    color: #127548;
+}
 
-        .screen-navigation {
-            display: flex;
-            gap: 10px;
-            margin: 22px 0 12px;
-        }
+.notice.warning {
+    background: #fff1e2;
+    color: #9b581b;
+}
 
-        .registration-card .screen-tab {
-            flex: 1;
-            width: auto;
-            margin: 0;
-            background: #e2e8f0;
-            color: #334155;
-            padding: 11px 8px;
-            font-size: 14px;
-        }
+.primary-button {
+    width: 100%;
+    margin-top: 23px;
+    padding: 16px;
+    border: none;
+    border-radius: 13px;
+    color: white;
+    background: linear-gradient(100deg, var(--purple), var(--blue));
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+}
 
-        .registration-card .screen-tab.active {
-            background: #174ea6;
-            color: white;
-        }
+.primary-button:disabled {
+    background: #c7c2d0;
+    cursor: not-allowed;
+}
 
-        .swipe-area {
-            touch-action: pan-y;
-            user-select: none;
-        }
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 14px;
+}
 
-        .swipe-screen {
-            display: none;
-        }
+.badge {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 30px;
+    font-size: 12px;
+    font-weight: 750;
+    color: #137747;
+    background: #e4f8ec;
+}
 
-        .swipe-screen.active {
-            display: block;
-        }
+.badge.upcoming {
+    color: #a86614;
+    background: #fff0d8;
+}
 
-        .queue-panel {
-            background: #eff6ff;
-            border-radius: 14px;
-            padding: 28px 16px;
-            text-align: center;
-            margin-top: 16px;
-        }
+.badge.closed {
+    color: #8a5970;
+    background: #f4e9ef;
+}
 
-        .queue-label {
-            color: #475569;
-            font-size: 15px;
-            font-weight: bold;
-        }
+.slot-card {
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: #fcfbff;
+    margin-top: 12px;
+}
 
-        .people-count {
-            font-size: 68px;
-            font-weight: bold;
-            color: #174ea6;
-            margin: 12px 0;
-        }
+.slot-card p {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.6;
+}
 
-        .queue-position-text {
-            color: #334155;
-            font-size: 17px;
-            font-weight: bold;
-        }
+.slot-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
 
-        .queue-update {
-            color: #64748b;
-            font-size: 13px;
-            margin-top: 18px;
-        }
+.countdown {
+    margin-top: 13px;
+    font-size: 25px;
+    font-weight: 800;
+    color: var(--purple);
+    font-variant-numeric: tabular-nums;
+}
 
-        .queue-alert {
-            background: #fef3c7;
-            color: #92400e;
-            border-radius: 10px;
-            padding: 13px;
-            margin-top: 18px;
-            font-weight: bold;
-            line-height: 1.5;
-        }
+.hidden {
+    display: none !important;
+}
 
-        .queue-alert[hidden] {
-            display: none;
-        }
+.token-number {
+    margin: 18px 0;
+    font-size: 44px;
+    font-weight: 850;
+    color: var(--purple);
+    overflow-wrap: anywhere;
+}
 
-        .queue-alert.first {
-            background: #d1fae5;
-            color: #065f46;
-        }
+.queue-count {
+    margin: 8px 0;
+    font-size: 68px;
+    font-weight: 850;
+    color: var(--blue);
+}
 
-        .queue-alert.second {
-            background: #dbeafe;
-            color: #1d4ed8;
-        }
+.center {
+    text-align: center;
+}
 
-        .queue-alert.third {
-            background: #fef3c7;
-            color: #92400e;
-        }
+.secondary-button {
+    padding: 12px 16px;
+    margin: 8px 7px 0 0;
+    border: 0;
+    border-radius: 12px;
+    background: #efeaff;
+    color: #6032b9;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
 
-        .swipe-hint {
-            text-align: center;
-            color: #64748b;
-            font-size: 13px;
-            margin-top: 15px;
-        }
+.small {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
 
-        @media (max-width: 600px) {
-            .registration-card {
-                margin: 18px 12px;
-                padding: 20px;
-            }
+footer {
+    padding: 12px 0 30px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--muted);
+}
 
-            .token-number {
-                font-size: 38px;
-            }
+footer a {
+    color: var(--purple);
+}
 
-            .people-count {
-                font-size: 60px;
-            }
-        }
-    </style>
+@media (max-width: 480px) {
+    .card {
+        padding: 20px;
+    }
+
+    header h1 {
+        font-size: 32px;
+    }
+
+    .token-number {
+        font-size: 35px;
+    }
+
+    .meal-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
 </head>
 
-<body>
+<body
+    data-token="{{ token | default('', true) | e }}"
+    data-tracking-secret="{{ tracking_secret | default('', true) | e }}">
 
-    <header>
-        <h1>QueueLess</h1>
-        <p>Smart Mess Queue and Token Management</p>
-    </header>
+<header>
+    <h1>QueueLess</h1>
+    <p>Your meal, without the wait!</p>
+</header>
 
-    <main>
-        <div class="registration-card">
+<main class="container">
 
-            {% if token %}
+{% if token is defined and token %}
 
-            <!-- TOKEN TRACKING PAGE -->
+<!-- ====================================== -->
+<!-- TOKEN TRACKING PAGE -->
+<!-- ====================================== -->
 
-            <h2 style="text-align: center;">
-                Your QueueLess Token
-            </h2>
+<section class="card">
 
-            <p style="text-align: center;">
-                Welcome, <strong>{{ name }}</strong>!
-            </p>
+    <h2>Your QueueLess Token</h2>
 
-            <div class="screen-navigation">
-
-                <button type="button"
-                        class="screen-tab active"
-                        id="token-tab"
-                        aria-pressed="true">
-                    My Token
-                </button>
-
-                <button type="button"
-                        class="screen-tab"
-                        id="queue-tab"
-                        aria-pressed="false">
-                    Queue Position
-                </button>
-
-            </div>
-
-            <div class="swipe-area"
-                 id="swipe-area">
-
-                <!-- SCREEN 1: MY TOKEN -->
-
-                <section class="swipe-screen active"
-                         id="token-screen">
-
-                    <div class="token-box">
-
-                        <p>Your meal token is:</p>
-
-                        <div class="token-number">
-                            {{ token }}
-                        </div>
-
-                        <p>
-                            Current status:
-                            <span id="token-status"
-                                  class="status">
-                                Waiting
-                            </span>
-                        </p>
-
-                        <p class="message">
-                            Enable notifications to receive
-                            alerts when you reach the 3rd,
-                            2nd and 1st queue positions,
-                            and after you are served.
-                        </p>
-
-                        <button type="button"
-                                id="enable-notifications">
-                            Enable Notifications
-                        </button>
-
-                        <p id="notification-message"
-                           class="notification-message"
-                           aria-live="polite"></p>
-
-                    </div>
-
-                </section>
-
-                <!-- SCREEN 2: QUEUE POSITION -->
-
-                <section class="swipe-screen"
-                         id="queue-screen">
-
-                    <div class="queue-panel">
-
-                        <p class="queue-label">
-                            PEOPLE AHEAD OF YOU
-                        </p>
-
-                        <div class="people-count"
-                             id="people-ahead">
-                            --
-                        </div>
-
-                        <p class="queue-position-text"
-                           id="queue-position-text">
-                            Checking your position...
-                        </p>
-
-                        <p class="queue-update"
-                           id="queue-update">
-                            Updates automatically
-                            every 5 seconds
-                        </p>
-
-                    </div>
-
-                    <div class="queue-alert"
-                         id="queue-alert"
-                         role="status"
-                         aria-live="polite"
-                         hidden>
-                    </div>
-
-                </section>
-
-            </div>
-
-            <p class="swipe-hint">
-                Swipe left or right to switch screens.
-            </p>
-
-            <!-- SECURE PERSONAL TRACKING LINK -->
-
-            <div class="tracking-section">
-
-                <h3>Save Your Tracking Link</h3>
-
-                <p>
-                    Copy this private link to reopen
-                    your token and check your queue
-                    position later.
-                </p>
-
-                <p>
-                    <strong>
-                        Do not share this link with
-                        other students.
-                    </strong>
-                </p>
-
-                <input type="text"
-                       class="tracking-url"
-                       id="tracking-url"
-                       readonly
-                       aria-label="Your private tracking link">
-
-                <button type="button"
-                        class="copy-link-button"
-                        id="copy-tracking-link">
-                    Copy Tracking Link
-                </button>
-
-                <p class="copy-message"
-                   id="copy-message"
-                   aria-live="polite"></p>
-
-            </div>
-
-            <a href="{{ url_for('register') }}"
-               class="secondary-link">
-                Register Another Token
-            </a>
-
-            {% else %}
-
-            <!-- REGISTRATION FORM -->
-
-            <h2>Meal Registration</h2>
-
-            <p>
-                Enter your details to receive a meal token.
-            </p>
-
-            <form action="{{ url_for('register') }}"
-                  method="POST">
-
-                <input type="hidden"
-                       name="csrf_token"
-                       value="{{ csrf_token() }}">
-
-                <label for="name">Full Name</label>
-
-                <input type="text"
-                       id="name"
-                       name="name"
-                       placeholder="Enter your full name"
-                       maxlength="100"
-                       required>
-
-                <label for="category">Category</label>
-
-                <select id="category"
-                        name="category"
-                        required>
-
-                    <option value="">
-                        Select Category
-                    </option>
-
-                    <option value="Student">
-                        Student
-                    </option>
-
-                    <option value="Teacher">
-                        Teacher
-                    </option>
-
-                </select>
-
-                <div id="teacher-code-field"
-                     class="teacher-code-field">
-
-                    <label for="teacher_code">
-                        Teacher Verification Code
-                    </label>
-
-                    <input type="password"
-                           id="teacher_code"
-                           name="teacher_code"
-                           placeholder="Enter teacher code"
-                           autocomplete="off">
-
-                </div>
-
-                <label for="meal">Meal</label>
-
-                <select id="meal"
-                        name="meal"
-                        required>
-
-                    <option value="">
-                        Select Meal
-                    </option>
-
-                    <option value="Breakfast">
-                        Breakfast
-                    </option>
-
-                    <option value="Lunch">
-                        Lunch
-                    </option>
-
-                    <option value="Dinner">
-                        Dinner
-                    </option>
-
-                </select>
-
-                <button type="submit">
-                    Generate Token
-                </button>
-
-            </form>
-
-            {% endif %}
-
-            <a href="{{ url_for('home') }}"
-               class="secondary-link">
-                Back to Home
-            </a>
+    <p class="subtitle">
+        Your registration is successful.
+        Keep this page open to track your queue.
+    </p>
+
+    <div class="token-number">
+        {{ token }}
+    </div>
+
+    <p>
+        Hello, <strong>{{ name }}</strong>!
+    </p>
+
+    <p>
+        Meal: <strong>{{ meal }}</strong>
+    </p>
+
+    <div class="notice" id="token-status">
+        Checking your token...
+    </div>
+
+    <div class="slot-card center">
+
+        <p>People Ahead of You</p>
+
+        <div class="queue-count" id="people-ahead">
+            --
+        </div>
+
+        <p id="queue-message">
+            Loading queue position...
+        </p>
+
+    </div>
+
+    <button
+        class="primary-button"
+        id="enable-notifications"
+        type="button">
+        Enable Queue Notifications
+    </button>
+
+    <p class="small" id="notification-message"></p>
+
+    <button
+        class="secondary-button"
+        id="copy-link"
+        type="button">
+        Copy Tracking Link
+    </button>
+
+    <button
+        class="secondary-button"
+        id="refresh-queue"
+        type="button">
+        Refresh Queue
+    </button>
+
+    <p class="small">
+        Your tracking link is private.
+        Do not share it.
+        Notifications require HTTPS or localhost.
+    </p>
+
+</section>
+
+{% else %}
+
+<!-- ====================================== -->
+<!-- REGISTRATION FORM -->
+<!-- ====================================== -->
+
+<section class="card">
+
+    <h2>Get Your Meal Token</h2>
+
+    <p class="subtitle">
+        Enter your details and select the exact
+        meal slot you want to join.
+        Multiple slots of the same meal may be available.
+    </p>
+
+    <div
+        class="notice"
+        id="registration-status"
+        role="status">
+        Checking available meals...
+    </div>
+
+    <form
+        action="{{ url_for('register') }}"
+        method="POST"
+        id="registration-form">
+
+        <input
+            type="hidden"
+            name="csrf_token"
+            value="{{ csrf_token() }}">
+
+        <label
+            class="field-label"
+            for="full-name">
+            Full Name
+        </label>
+
+        <input
+            class="text-input"
+            id="full-name"
+            name="name"
+            type="text"
+            maxlength="100"
+            placeholder="Enter your full name"
+            autocomplete="name"
+            required>
+
+        <label class="field-label">
+            Category
+        </label>
+
+        <div class="choice-grid">
+
+            <label
+                class="category-choice"
+                id="student-choice">
+
+                <input
+                    type="radio"
+                    name="category"
+                    value="Student"
+                    required>
+
+                Student
+            </label>
+
+            <label
+                class="category-choice"
+                id="teacher-choice">
+
+                <input
+                    type="radio"
+                    name="category"
+                    value="Teacher">
+
+                Teacher
+            </label>
 
         </div>
-    </main>
 
-    <footer>
-        <p>
-            QueueLess - Making Mess Queues Smarter
+        <div
+            id="teacher-password-area"
+            class="hidden">
+
+            <label
+                class="field-label"
+                for="teacher-code">
+                Teacher Verification Password
+            </label>
+
+            <input
+                class="text-input"
+                type="password"
+                id="teacher-code"
+                name="teacher_code"
+                autocomplete="off"
+                placeholder="Enter teacher password">
+
+        </div>
+
+        <label class="field-label">
+            Select Your Meal Slot
+        </label>
+
+        <div
+            class="meal-grid"
+            id="meal-selection">
+
+            <p class="small">
+                Loading available meal slots...
+            </p>
+
+        </div>
+
+        <button
+            class="primary-button"
+            id="register-button"
+            type="submit"
+            disabled>
+            Checking Availability...
+        </button>
+
+    </form>
+
+</section>
+
+<!-- ====================================== -->
+<!-- ACTIVE MEALS -->
+<!-- ====================================== -->
+
+<section class="card">
+
+    <div class="section-heading">
+
+        <h2>Available Now</h2>
+
+        <span class="badge" id="active-count">
+            Checking
+        </span>
+
+    </div>
+
+    <div id="active-meals">
+        <p class="subtitle">
+            Loading active meals...
         </p>
-    </footer>
+    </div>
 
-    <!-- JINJA DATA OUTSIDE JAVASCRIPT -->
+</section>
 
-    <div id="queue-data"
-         data-token="{{ token | default('', true) }}"
-         data-secret="{{ tracking_secret | default('', true) }}"
-         hidden></div>
+<!-- ====================================== -->
+<!-- UPCOMING MEALS -->
+<!-- ====================================== -->
 
-    <script>
-        "use strict";
+<section class="card">
 
-        // =====================================
-        // TEACHER VERIFICATION FIELD
-        // =====================================
+    <h2>Upcoming Meals</h2>
 
-        const categorySelect =
-            document.getElementById("category");
+    <p class="subtitle">
+        View scheduled meal slots and countdowns
+        before registration opens.
+    </p>
 
-        const teacherCodeField =
-            document.getElementById(
-                "teacher-code-field"
+    <div id="upcoming-meals">
+        <p class="subtitle">
+            Loading upcoming meals...
+        </p>
+    </div>
+
+</section>
+
+{% endif %}
+
+<footer>
+
+    <a href="{{ url_for('home') }}">
+        Back to Home
+    </a>
+
+    <p>
+        QueueLess · Smart Mess Queue Management
+    </p>
+
+</footer>
+
+</main>
+
+<script>
+"use strict";
+
+(function () {
+
+    // ======================================
+    // BASIC HELPERS
+    // ======================================
+
+    const token =
+        document.body.dataset.token || "";
+
+    const trackingSecret =
+        document.body.dataset.trackingSecret || "";
+
+    const $ = id => document.getElementById(id);
+
+    const IST_ZONE = "Asia/Kolkata";
+
+    function parseIST(value) {
+
+        if (!value) {
+            return new Date(NaN);
+        }
+
+        const text = String(value).trim();
+
+        if (/Z$|[+-]\d{2}:\d{2}$/.test(text)) {
+            return new Date(text);
+        }
+
+        return new Date(
+            text.replace(" ", "T") + "+05:30"
+        );
+    }
+
+    const dateFormatter =
+        new Intl.DateTimeFormat("en-IN", {
+            timeZone: IST_ZONE,
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: true
+        });
+
+    function formatIST(value) {
+
+        const date = parseIST(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return "Invalid time";
+        }
+
+        return dateFormatter.format(date);
+    }
+
+    function formatCountdown(milliseconds) {
+
+        const seconds = Math.max(
+            0,
+            Math.ceil(milliseconds / 1000)
+        );
+
+        const hours = Math.floor(
+            seconds / 3600
+        );
+
+        const minutes = Math.floor(
+            (seconds % 3600) / 60
+        );
+
+        const remainingSeconds =
+            seconds % 60;
+
+        return [
+            hours,
+            minutes,
+            remainingSeconds
+        ].map(number =>
+            String(number).padStart(2, "0")
+        ).join(":");
+    }
+
+    async function getJSON(url, options = {}) {
+
+        const response = await fetch(url, {
+            cache: "no-store",
+            ...options
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                "Request failed: " + response.status
             );
+        }
 
-        const teacherCodeInput =
-            document.getElementById(
-                "teacher_code"
-            );
+        return response.json();
+    }
 
-        if (
-            categorySelect &&
-            teacherCodeField &&
-            teacherCodeInput
-        ) {
-            function updateTeacherField() {
+    function createElement(tag, className, text) {
+
+        const element = document.createElement(tag);
+
+        if (className) {
+            element.className = className;
+        }
+
+        if (text !== undefined) {
+            element.textContent = text;
+        }
+
+        return element;
+    }
+
+    function updateCountdowns() {
+
+        const now = Date.now();
+
+        document.querySelectorAll(
+            "[data-countdown]"
+        ).forEach(element => {
+
+            const target = parseIST(
+                element.dataset.countdown
+            ).getTime();
+
+            element.textContent =
+                Number.isNaN(target)
+                    ? "--:--:--"
+                    : formatCountdown(target - now);
+        });
+    }
+
+    // ======================================
+    // SECURE TOKEN TRACKING
+    // ======================================
+
+    if (token) {
+
+        if (!trackingSecret) {
+
+            $("token-status").className =
+                "notice warning";
+
+            $("token-status").textContent =
+                "Secure tracking information is missing.";
+
+            $("queue-message").textContent =
+                "Please open your original private tracking link.";
+
+            $("enable-notifications").disabled = true;
+            $("refresh-queue").disabled = true;
+
+            return;
+        }
+
+        const securePath = endpoint =>
+            "/" + endpoint + "/" +
+            encodeURIComponent(token) + "/" +
+            encodeURIComponent(trackingSecret);
+
+        async function updateQueue() {
+
+            try {
+
+                const [position, status] =
+                    await Promise.all([
+                        getJSON(
+                            securePath("queue-position")
+                        ),
+                        getJSON(
+                            securePath("token-status")
+                        )
+                    ]);
+
+                const completed =
+                    status.status === "Completed";
+
+                $("token-status").textContent =
+                    completed
+                        ? "Completed — You have been served!"
+                        : "Waiting in queue";
+
+                $("token-status").className =
+                    completed
+                        ? "notice success"
+                        : "notice";
+
+                $("people-ahead").textContent =
+                    completed
+                        ? "0"
+                        : position.people_ahead;
+
+                $("queue-message").textContent =
+                    completed
+                        ? "Your meal service is complete."
+                        : Number(position.people_ahead) === 0
+                            ? "It's your turn! Please go to the counter."
+                            : "Your queue position: " +
+                              position.position;
+
+            } catch (error) {
+
+                $("token-status").className =
+                    "notice warning";
+
+                $("token-status").textContent =
+                    "Unable to check token status.";
+
+                $("queue-message").textContent =
+                    "Your token may have expired. Please retry.";
+            }
+        }
+
+        // ======================================
+        // MANUAL REFRESH
+        // ======================================
+
+        $("refresh-queue").addEventListener(
+            "click",
+            updateQueue
+        );
+
+        // ======================================
+        // COPY TRACKING LINK
+        // ======================================
+
+        $("copy-link").addEventListener(
+            "click",
+            async () => {
+
+                try {
+
+                    await navigator.clipboard.writeText(
+                        window.location.href
+                    );
+
+                    $("copy-link").textContent =
+                        "Link Copied!";
+
+                } catch (error) {
+
+                    alert(
+                        "Please copy the URL from your browser."
+                    );
+                }
+            }
+        );
+
+        // ======================================
+        // PUSH NOTIFICATIONS
+        // ======================================
+
+        $("enable-notifications").addEventListener(
+            "click",
+            async () => {
+
+                const message =
+                    $("notification-message");
+
+                try {
+
+                    if (
+                        !("serviceWorker" in navigator) ||
+                        !("PushManager" in window) ||
+                        !("Notification" in window)
+                    ) {
+                        throw new Error(
+                            "Push notifications are not supported here."
+                        );
+                    }
+
+                    const permission =
+                        await Notification.requestPermission();
+
+                    if (permission !== "granted") {
+                        throw new Error(
+                            "Notification permission was not granted."
+                        );
+                    }
+
+                    await navigator.serviceWorker.register(
+                        "/service-worker.js"
+                    );
+
+                    const registration =
+                        await navigator.serviceWorker.ready;
+
+                    const keyResponse =
+                        await getJSON("/vapid-public-key");
+
+                    function decodeKey(base64) {
+
+                        const padding =
+                            "=".repeat(
+                                (4 - base64.length % 4) % 4
+                            );
+
+                        const binary = atob(
+                            (base64 + padding)
+                                .replace(/-/g, "+")
+                                .replace(/_/g, "/")
+                        );
+
+                        return Uint8Array.from(
+                            binary,
+                            character =>
+                                character.charCodeAt(0)
+                        );
+                    }
+
+                    let subscription =
+                        await registration.pushManager
+                            .getSubscription();
+
+                    if (!subscription) {
+
+                        subscription =
+                            await registration.pushManager
+                                .subscribe({
+                                    userVisibleOnly: true,
+                                    applicationServerKey:
+                                        decodeKey(
+                                            keyResponse.publicKey
+                                        )
+                                });
+                    }
+
+                    const csrf =
+                        document.querySelector(
+                            'meta[name="csrf-token"]'
+                        ).content;
+
+                    await getJSON(
+                        securePath("subscribe"),
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type":
+                                    "application/json",
+                                "X-CSRFToken": csrf
+                            },
+                            body: JSON.stringify(
+                                subscription
+                            )
+                        }
+                    );
+
+                    message.textContent =
+                        "Notifications enabled successfully!";
+
+                } catch (error) {
+
+                    message.textContent =
+                        error.message;
+                }
+            }
+        );
+
+        updateQueue();
+
+        setInterval(updateQueue, 5000);
+
+        return;
+    }
+
+    // ======================================
+    // REGISTRATION PAGE
+    // ======================================
+
+    const registrationForm =
+        $("registration-form");
+
+    const categoryInputs =
+        document.querySelectorAll(
+            'input[name="category"]'
+        );
+
+    // ======================================
+    // CATEGORY SELECTION
+    // ======================================
+
+    categoryInputs.forEach(input => {
+
+        input.addEventListener(
+            "change",
+            () => {
+
+                const selected =
+                    document.querySelector(
+                        'input[name="category"]:checked'
+                    )?.value;
+
+                $("student-choice").classList.toggle(
+                    "selected",
+                    selected === "Student"
+                );
+
+                $("teacher-choice").classList.toggle(
+                    "selected",
+                    selected === "Teacher"
+                );
+
                 const isTeacher =
-                    categorySelect.value === "Teacher";
+                    selected === "Teacher";
 
-                teacherCodeField.style.display =
-                    isTeacher ? "block" : "none";
+                $("teacher-password-area")
+                    .classList.toggle(
+                        "hidden",
+                        !isTeacher
+                    );
 
-                teacherCodeInput.required =
+                $("teacher-code").required =
                     isTeacher;
 
                 if (!isTeacher) {
-                    teacherCodeInput.value = "";
+                    $("teacher-code").value = "";
                 }
             }
+        );
+    });
 
-            categorySelect.addEventListener(
+    // ======================================
+    // MEAL SLOT STATE
+    // ======================================
+
+    let activeSlots = [];
+    let upcomingSlots = [];
+    let selectedSlotId = null;
+    let refreshInProgress = false;
+    let submitting = false;
+
+    function getAvailableSlots() {
+
+        return activeSlots.filter(
+            slot => slot.available === true
+        );
+    }
+
+    function getSelectedSlot() {
+
+        return getAvailableSlots().find(
+            slot =>
+                String(slot.id) ===
+                String(selectedSlotId)
+        );
+    }
+
+    function updateButton() {
+
+        const button =
+            $("register-button");
+
+        const selectedSlot =
+            getSelectedSlot();
+
+        button.disabled =
+            submitting || !selectedSlot;
+
+        button.textContent =
+            submitting
+                ? "Generating Token..."
+                : selectedSlot
+                    ? "Generate My Token"
+                    : "Select an Available Meal Slot";
+    }
+
+    // ======================================
+    // SELECT EXACT MEAL SLOT
+    // ======================================
+
+    function renderMealSelection() {
+
+        const container =
+            $("meal-selection");
+
+        container.replaceChildren();
+
+        const available =
+            getAvailableSlots();
+
+        if (!available.length) {
+
+            container.append(
+                createElement(
+                    "p",
+                    "small",
+                    "No meal slots are available for registration right now."
+                )
+            );
+
+            selectedSlotId = null;
+            updateButton();
+
+            return;
+        }
+
+        const stillAvailable =
+            available.some(
+                slot =>
+                    String(slot.id) ===
+                    String(selectedSlotId)
+            );
+
+        if (!stillAvailable) {
+
+            selectedSlotId =
+                available.length === 1
+                    ? available[0].id
+                    : null;
+        }
+
+        available.forEach(slot => {
+
+            const label =
+                createElement(
+                    "label",
+                    "meal-choice"
+                );
+
+            const input =
+                document.createElement("input");
+
+            input.type = "radio";
+            input.name = "slot_id";
+            input.value = String(slot.id);
+            input.required = true;
+
+            input.checked =
+                String(selectedSlotId) ===
+                String(slot.id);
+
+            label.classList.toggle(
+                "selected",
+                input.checked
+            );
+
+            const name =
+                createElement(
+                    "span",
+                    "meal-name",
+                    slot.meal
+                );
+
+            const slotNumber =
+                createElement(
+                    "span",
+                    "meal-detail",
+                    "Slot #" + slot.id
+                );
+
+            const opening =
+                createElement(
+                    "span",
+                    "meal-detail",
+                    "Starts: " +
+                    formatIST(slot.start) +
+                    " IST"
+                );
+
+            const closing =
+                createElement(
+                    "span",
+                    "meal-detail",
+                    "Closes: " +
+                    formatIST(slot.end) +
+                    " IST"
+                );
+
+            const seats =
+                createElement(
+                    "span",
+                    "meal-detail",
+                    "Seats remaining: " +
+                    slot.remaining +
+                    " / " +
+                    slot.capacity
+                );
+
+            const timer =
+                createElement(
+                    "span",
+                    "meal-timer"
+                );
+
+            timer.dataset.countdown =
+                slot.end;
+
+            input.addEventListener(
                 "change",
-                updateTeacherField
-            );
-
-            updateTeacherField();
-        }
-
-        // =====================================
-        // SECURE TOKEN INFORMATION
-        // =====================================
-
-        const queueData =
-            document.getElementById(
-                "queue-data"
-            );
-
-        const currentToken =
-            queueData
-                ? queueData.dataset.token
-                : "";
-
-        const trackingSecret =
-            queueData
-                ? queueData.dataset.secret
-                : "";
-
-        const statusElement =
-            document.getElementById(
-                "token-status"
-            );
-
-        const notificationButton =
-            document.getElementById(
-                "enable-notifications"
-            );
-
-        const notificationMessage =
-            document.getElementById(
-                "notification-message"
-            );
-
-        function setNotificationMessage(message) {
-            if (notificationMessage) {
-                notificationMessage.textContent =
-                    message;
-            }
-        }
-
-        function secureApiPath(prefix) {
-            return (
-                prefix +
-                "/" +
-                encodeURIComponent(currentToken) +
-                "/" +
-                encodeURIComponent(trackingSecret)
-            );
-        }
-
-        // =====================================
-        // CSRF TOKEN
-        // =====================================
-
-        const csrfMeta =
-            document.querySelector(
-                'meta[name="csrf-token"]'
-            );
-
-        const csrfToken =
-            csrfMeta ? csrfMeta.content : "";
-
-        // =====================================
-        // VAPID KEY CONVERSION
-        // =====================================
-
-        function base64UrlToUint8Array(base64Url) {
-            const padding =
-                "=".repeat(
-                    (4 - base64Url.length % 4) % 4
-                );
-
-            const base64 =
-                (base64Url + padding)
-                    .replace(/-/g, "+")
-                    .replace(/_/g, "/");
-
-            const binary = atob(base64);
-
-            return Uint8Array.from(
-                binary,
-                character => character.charCodeAt(0)
-            );
-        }
-
-        // =====================================
-        // ENABLE PUSH NOTIFICATIONS
-        // =====================================
-
-        async function enableNotifications() {
-            try {
-                if (
-                    !currentToken ||
-                    !trackingSecret
-                ) {
-                    throw new Error(
-                        "Secure tracking information is missing."
-                    );
-                }
-
-                if (!csrfToken) {
-                    throw new Error(
-                        "Security token is missing. Refresh the page."
-                    );
-                }
-
-                if (
-                    !("serviceWorker" in navigator) ||
-                    !("PushManager" in window) ||
-                    !("Notification" in window)
-                ) {
-                    setNotificationMessage(
-                        "Push notifications are not supported " +
-                        "in this browser."
-                    );
-                    return;
-                }
-
-                const permission =
-                    await Notification.requestPermission();
-
-                if (permission !== "granted") {
-                    setNotificationMessage(
-                        "Notification permission was not granted."
-                    );
-                    return;
-                }
-
-                await navigator.serviceWorker.register(
-                    "/service-worker.js"
-                );
-
-                const readyRegistration =
-                    await navigator.serviceWorker.ready;
-
-                const keyResponse =
-                    await fetch("/vapid-public-key");
-
-                if (!keyResponse.ok) {
-                    throw new Error(
-                        "Could not load notification public key."
-                    );
-                }
-
-                const keyData =
-                    await keyResponse.json();
-
-                let subscription =
-                    await readyRegistration.pushManager
-                        .getSubscription();
-
-                if (!subscription) {
-                    subscription =
-                        await readyRegistration.pushManager
-                            .subscribe({
-                                userVisibleOnly: true,
-                                applicationServerKey:
-                                    base64UrlToUint8Array(
-                                        keyData.publicKey
-                                    )
-                            });
-                }
-
-                const response = await fetch(
-                    secureApiPath("/subscribe"),
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type":
-                                "application/json",
-                            "X-CSRFToken":
-                                csrfToken
-                        },
-                        body: JSON.stringify(
-                            subscription
-                        )
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error(
-                        "Could not save notification subscription. " +
-                        "HTTP status: " +
-                        response.status
-                    );
-                }
-
-                setNotificationMessage(
-                    "Notifications enabled successfully!"
-                );
-
-                if (notificationButton) {
-                    notificationButton.disabled =
-                        true;
-
-                    notificationButton.textContent =
-                        "Notifications Enabled";
-                }
-
-            } catch (error) {
-                console.error(error);
-
-                setNotificationMessage(
-                    "Could not enable notifications: " +
-                    error.message
-                );
-            }
-        }
-
-        // =====================================
-        // UPDATE TOKEN STATUS
-        // =====================================
-
-        function updateTokenStatus(status) {
-            if (!statusElement) {
-                return;
-            }
-
-            statusElement.textContent = status;
-
-            statusElement.classList.toggle(
-                "completed",
-                status === "Completed"
-            );
-        }
-
-        async function checkTokenStatus() {
-            if (
-                !currentToken ||
-                !trackingSecret
-            ) {
-                return;
-            }
-
-            try {
-                const response = await fetch(
-                    secureApiPath("/token-status"),
-                    {
-                        cache: "no-store",
-                        referrerPolicy: "no-referrer"
-                    }
-                );
-
-                if (!response.ok) {
-                    return;
-                }
-
-                const data =
-                    await response.json();
-
-                updateTokenStatus(
-                    data.status
-                );
-
-            } catch (error) {
-                console.error(
-                    "Token status check failed:",
-                    error
-                );
-            }
-        }
-
-        // =====================================
-        // LIVE QUEUE POSITION
-        // =====================================
-
-        const peopleAheadElement =
-            document.getElementById(
-                "people-ahead"
-            );
-
-        const positionTextElement =
-            document.getElementById(
-                "queue-position-text"
-            );
-
-        const queueUpdateElement =
-            document.getElementById(
-                "queue-update"
-            );
-
-        const queueAlertElement =
-            document.getElementById(
-                "queue-alert"
-            );
-
-        function ordinal(number) {
-            const lastTwo = number % 100;
-
-            if (
-                lastTwo >= 11 &&
-                lastTwo <= 13
-            ) {
-                return number + "th";
-            }
-
-            switch (number % 10) {
-                case 1:
-                    return number + "st";
-                case 2:
-                    return number + "nd";
-                case 3:
-                    return number + "rd";
-                default:
-                    return number + "th";
-            }
-        }
-
-        function updateQueueAlert(
-            position,
-            status
-        ) {
-            if (!queueAlertElement) {
-                return;
-            }
-
-            queueAlertElement.classList.remove(
-                "first",
-                "second",
-                "third"
-            );
-
-            if (status === "Completed") {
-                queueAlertElement.hidden = true;
-                return;
-            }
-
-            if (position === 1) {
-                queueAlertElement.textContent =
-                    "It's your turn! Please come to " +
-                    "the counter and collect your food.";
-
-                queueAlertElement.classList.add(
-                    "first"
-                );
-
-                queueAlertElement.hidden = false;
-
-            } else if (position === 2) {
-                queueAlertElement.textContent =
-                    "You are next! Please be ready.";
-
-                queueAlertElement.classList.add(
-                    "second"
-                );
-
-                queueAlertElement.hidden = false;
-
-            } else if (position === 3) {
-                queueAlertElement.textContent =
-                    "Your turn is near! Please get ready.";
-
-                queueAlertElement.classList.add(
-                    "third"
-                );
-
-                queueAlertElement.hidden = false;
-
-            } else {
-                queueAlertElement.hidden = true;
-            }
-        }
-
-        async function checkQueuePosition() {
-            if (
-                !currentToken ||
-                !trackingSecret ||
-                !peopleAheadElement
-            ) {
-                return;
-            }
-
-            try {
-                const response = await fetch(
-                    secureApiPath("/queue-position"),
-                    {
-                        cache: "no-store",
-                        referrerPolicy: "no-referrer"
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error(
-                        "HTTP status: " +
-                        response.status
-                    );
-                }
-
-                const data =
-                    await response.json();
-
-                if (data.status === "Completed") {
-                    peopleAheadElement.textContent =
-                        "0";
-
-                    positionTextElement.textContent =
-                        "Your token is completed!";
-
-                    updateQueueAlert(
-                        0,
-                        "Completed"
-                    );
-
-                } else {
-                    peopleAheadElement.textContent =
-                        data.people_ahead;
-
-                    positionTextElement.textContent =
-                        "Your current position: " +
-                        ordinal(data.position);
-
-                    updateQueueAlert(
-                        data.position,
-                        data.status
-                    );
-                }
-
-                updateTokenStatus(
-                    data.status
-                );
-
-                queueUpdateElement.textContent =
-                    "Queue updated just now";
-
-            } catch (error) {
-                console.error(
-                    "Queue position check failed:",
-                    error
-                );
-
-                queueUpdateElement.textContent =
-                    "Could not update queue. Retrying...";
-            }
-        }
-
-        // =====================================
-        // COPY SECURE TRACKING LINK
-        // =====================================
-
-        const trackingUrlInput =
-            document.getElementById(
-                "tracking-url"
-            );
-
-        const copyTrackingButton =
-            document.getElementById(
-                "copy-tracking-link"
-            );
-
-        const copyMessage =
-            document.getElementById(
-                "copy-message"
-            );
-
-        function getTrackingUrl() {
-            if (
-                !currentToken ||
-                !trackingSecret
-            ) {
-                return "";
-            }
-
-            return (
-                window.location.origin +
-                secureApiPath("/track")
-            );
-        }
-
-        function setCopyMessage(message) {
-            if (copyMessage) {
-                copyMessage.textContent =
-                    message;
-            }
-        }
-
-        async function copyTrackingLink() {
-            const trackingUrl =
-                getTrackingUrl();
-
-            if (!trackingUrl) {
-                setCopyMessage(
-                    "Tracking link is unavailable."
-                );
-                return;
-            }
-
-            try {
-                if (
-                    navigator.clipboard &&
-                    window.isSecureContext
-                ) {
-                    await navigator.clipboard.writeText(
-                        trackingUrl
-                    );
-
-                } else if (trackingUrlInput) {
-                    trackingUrlInput.focus();
-                    trackingUrlInput.select();
-
-                    const copied =
-                        document.execCommand(
-                            "copy"
+                () => {
+
+                    selectedSlotId =
+                        slot.id;
+
+                    document.querySelectorAll(
+                        ".meal-choice"
+                    ).forEach(choice => {
+
+                        const radio =
+                            choice.querySelector(
+                                "input"
+                            );
+
+                        choice.classList.toggle(
+                            "selected",
+                            radio.checked
                         );
+                    });
 
-                    if (!copied) {
-                        throw new Error(
-                            "Automatic copying is unavailable."
-                        );
-                    }
-
-                } else {
-                    throw new Error(
-                        "Tracking link field is missing."
-                    );
+                    updateButton();
                 }
+            );
 
-                setCopyMessage(
-                    "Tracking link copied successfully!"
-                );
+            label.append(
+                input,
+                name,
+                slotNumber,
+                opening,
+                closing,
+                seats,
+                timer
+            );
 
-                if (copyTrackingButton) {
-                    copyTrackingButton.textContent =
-                        "Link Copied!";
-                }
+            container.append(label);
+        });
 
-            } catch (error) {
-                console.error(error);
+        updateButton();
+        updateCountdowns();
+    }
 
-                setCopyMessage(
-                    "Please select the link above " +
-                    "and copy it manually."
-                );
+    // ======================================
+    // ACTIVE MEAL SLOTS
+    // ======================================
 
-                if (trackingUrlInput) {
-                    trackingUrlInput.focus();
-                    trackingUrlInput.select();
-                }
-            }
+    function renderActiveMeals() {
+
+        const container =
+            $("active-meals");
+
+        const count =
+            $("active-count");
+
+        const status =
+            $("registration-status");
+
+        container.replaceChildren();
+
+        const available =
+            getAvailableSlots();
+
+        count.textContent =
+            activeSlots.length +
+            " / 3 Active";
+
+        if (!activeSlots.length) {
+
+            status.className =
+                "notice warning";
+
+            status.textContent =
+                "No meal registration is open right now.";
+
+            container.append(
+                createElement(
+                    "p",
+                    "subtitle",
+                    "No active meals. Check the upcoming schedule below."
+                )
+            );
+
+            return;
         }
 
-        // =====================================
-        // SWIPE BETWEEN TWO SCREENS
-        // =====================================
+        if (!available.length) {
 
-        const swipeArea =
-            document.getElementById(
-                "swipe-area"
+            status.className =
+                "notice warning";
+
+            status.textContent =
+                "No active slots currently have registration availability.";
+
+        } else {
+
+            status.className =
+                "notice success";
+
+            status.textContent =
+                available.length === 1
+                    ? "One meal slot is available. You can register now!"
+                    : available.length +
+                      " meal slots are available. Select your preferred slot above!";
+        }
+
+        activeSlots.forEach(slot => {
+
+            const card =
+                createElement(
+                    "div",
+                    "slot-card"
+                );
+
+            const top =
+                createElement(
+                    "div",
+                    "slot-top"
+                );
+
+            const name =
+                createElement(
+                    "h3",
+                    "",
+                    slot.meal +
+                    " — Slot #" +
+                    slot.id
+                );
+
+            const badge =
+                createElement(
+                    "span",
+                    slot.available
+                        ? "badge"
+                        : "badge closed",
+                    slot.available
+                        ? "OPEN NOW"
+                        : "FULL"
+                );
+
+            top.append(name, badge);
+
+            const opening =
+                createElement(
+                    "p",
+                    "",
+                    "Starts: " +
+                    formatIST(slot.start) +
+                    " IST"
+                );
+
+            const closing =
+                createElement(
+                    "p",
+                    "",
+                    "Closes: " +
+                    formatIST(slot.end) +
+                    " IST"
+                );
+
+            const seats =
+                createElement(
+                    "p",
+                    "",
+                    "Remaining seats: " +
+                    slot.remaining +
+                    " / " +
+                    slot.capacity
+                );
+
+            const timerLabel =
+                createElement(
+                    "p",
+                    "",
+                    "Time remaining:"
+                );
+
+            const timer =
+                createElement(
+                    "div",
+                    "countdown"
+                );
+
+            timer.dataset.countdown =
+                slot.end;
+
+            card.append(
+                top,
+                opening,
+                closing,
+                seats,
+                timerLabel,
+                timer
             );
 
-        const tokenScreen =
-            document.getElementById(
-                "token-screen"
+            container.append(card);
+        });
+
+        updateCountdowns();
+    }
+
+    // ======================================
+    // UPCOMING MEAL SLOTS
+    // ======================================
+
+    function renderUpcomingMeals() {
+
+        const container =
+            $("upcoming-meals");
+
+        container.replaceChildren();
+
+        const now = Date.now();
+
+        const future =
+            upcomingSlots
+                .filter(
+                    slot =>
+                        parseIST(
+                            slot.start
+                        ).getTime() > now
+                )
+                .sort(
+                    (a, b) =>
+                        parseIST(a.start) -
+                        parseIST(b.start)
+                );
+
+        if (!future.length) {
+
+            container.append(
+                createElement(
+                    "p",
+                    "subtitle",
+                    "No upcoming meal slots are scheduled."
+                )
             );
 
-        const queueScreen =
-            document.getElementById(
-                "queue-screen"
+            return;
+        }
+
+        future.forEach(slot => {
+
+            const card =
+                createElement(
+                    "div",
+                    "slot-card"
+                );
+
+            const top =
+                createElement(
+                    "div",
+                    "slot-top"
+                );
+
+            const name =
+                createElement(
+                    "h3",
+                    "",
+                    slot.meal +
+                    " — Slot #" +
+                    slot.id
+                );
+
+            const badge =
+                createElement(
+                    "span",
+                    "badge upcoming",
+                    "UPCOMING"
+                );
+
+            top.append(name, badge);
+
+            const opening =
+                createElement(
+                    "p",
+                    "",
+                    "Opens: " +
+                    formatIST(slot.start) +
+                    " IST"
+                );
+
+            const closing =
+                createElement(
+                    "p",
+                    "",
+                    "Closes: " +
+                    formatIST(slot.end) +
+                    " IST"
+                );
+
+            const seats =
+                createElement(
+                    "p",
+                    "",
+                    "Remaining seats: " +
+                    slot.remaining
+                );
+
+            const timerLabel =
+                createElement(
+                    "p",
+                    "",
+                    "Opens in:"
+                );
+
+            const timer =
+                createElement(
+                    "div",
+                    "countdown"
+                );
+
+            timer.dataset.countdown =
+                slot.start;
+
+            card.append(
+                top,
+                opening,
+                closing,
+                seats,
+                timerLabel,
+                timer
             );
 
-        const tokenTab =
-            document.getElementById(
-                "token-tab"
-            );
+            container.append(card);
+        });
 
-        const queueTab =
-            document.getElementById(
-                "queue-tab"
-            );
+        updateCountdowns();
+    }
 
-        function showScreen(screen) {
-            if (
-                !tokenScreen ||
-                !queueScreen ||
-                !tokenTab ||
-                !queueTab
-            ) {
+    // ======================================
+    // LOAD SLOTS FROM FLASK API
+    // ======================================
+
+    async function refreshMeals() {
+
+        if (refreshInProgress || submitting) {
+            return;
+        }
+
+        refreshInProgress = true;
+
+        try {
+
+            const active =
+                await getJSON(
+                    "/api/active-meal"
+                );
+
+            activeSlots =
+                Array.isArray(active.slots)
+                    ? active.slots
+                    : [];
+
+            const mealNames = [
+                "Breakfast",
+                "Lunch",
+                "Dinner"
+            ];
+
+            const results =
+                await Promise.all(
+                    mealNames.map(
+                        async meal => {
+
+                            const data =
+                                await getJSON(
+                                    "/api/slots?meal=" +
+                                    encodeURIComponent(meal)
+                                );
+
+                            return Array.isArray(data.slots)
+                                ? data.slots
+                                : [];
+                        }
+                    )
+                );
+
+            upcomingSlots =
+                results.flat();
+
+            renderMealSelection();
+            renderActiveMeals();
+            renderUpcomingMeals();
+
+        } catch (error) {
+
+            $("registration-status").className =
+                "notice warning";
+
+            $("registration-status").textContent =
+                "Unable to check meal availability. Please refresh.";
+
+            $("register-button").disabled = true;
+
+            $("register-button").textContent =
+                "Registration Unavailable";
+
+        } finally {
+
+            refreshInProgress = false;
+        }
+    }
+
+    // ======================================
+    // FORM SUBMISSION
+    // ======================================
+
+    registrationForm.addEventListener(
+        "submit",
+        event => {
+
+            const selected =
+                getSelectedSlot();
+
+            if (!selected) {
+
+                event.preventDefault();
+
+                alert(
+                    "Please select an available meal slot."
+                );
+
                 return;
             }
 
-            const showingQueue =
-                screen === "queue";
-
-            tokenScreen.classList.toggle(
-                "active",
-                !showingQueue
-            );
-
-            queueScreen.classList.toggle(
-                "active",
-                showingQueue
-            );
-
-            tokenTab.classList.toggle(
-                "active",
-                !showingQueue
-            );
-
-            queueTab.classList.toggle(
-                "active",
-                showingQueue
-            );
-
-            tokenTab.setAttribute(
-                "aria-pressed",
-                String(!showingQueue)
-            );
-
-            queueTab.setAttribute(
-                "aria-pressed",
-                String(showingQueue)
-            );
-
-            if (showingQueue) {
-                checkQueuePosition();
-            }
-        }
-
-        if (tokenTab && queueTab) {
-            tokenTab.addEventListener(
-                "click",
-                () => showScreen("token")
-            );
-
-            queueTab.addEventListener(
-                "click",
-                () => showScreen("queue")
-            );
-        }
-
-        if (swipeArea) {
-            let touchStartX = 0;
-            let touchStartY = 0;
-
-            swipeArea.addEventListener(
-                "touchstart",
-                function (event) {
-                    const touch =
-                        event.changedTouches[0];
-
-                    touchStartX = touch.screenX;
-                    touchStartY = touch.screenY;
-                },
-                {
-                    passive: true
-                }
-            );
-
-            swipeArea.addEventListener(
-                "touchend",
-                function (event) {
-                    const touch =
-                        event.changedTouches[0];
-
-                    const deltaX =
-                        touch.screenX -
-                        touchStartX;
-
-                    const deltaY =
-                        touch.screenY -
-                        touchStartY;
-
-                    if (
-                        Math.abs(deltaX) < 50 ||
-                        Math.abs(deltaX) <=
-                        Math.abs(deltaY)
-                    ) {
-                        return;
-                    }
-
-                    if (deltaX < 0) {
-                        showScreen("queue");
-                    } else {
-                        showScreen("token");
-                    }
-                },
-                {
-                    passive: true
-                }
-            );
-        }
-
-        // =====================================
-        // START SECURE TOKEN TRACKING
-        // =====================================
-
-        if (
-            currentToken &&
-            trackingSecret
-        ) {
-            if (notificationButton) {
-                notificationButton.addEventListener(
-                    "click",
-                    enableNotifications
+            const selectedRadio =
+                document.querySelector(
+                    'input[name="slot_id"]:checked'
                 );
-            }
 
-            if (trackingUrlInput) {
-                trackingUrlInput.value =
-                    getTrackingUrl();
-            }
+            if (
+                !selectedRadio ||
+                String(selectedRadio.value) !==
+                String(selected.id)
+            ) {
 
-            if (copyTrackingButton) {
-                copyTrackingButton.addEventListener(
-                    "click",
-                    copyTrackingLink
+                event.preventDefault();
+
+                alert(
+                    "Please select your meal slot again."
                 );
+
+                return;
             }
 
-            checkTokenStatus();
-            checkQueuePosition();
-
-            setInterval(
-                checkTokenStatus,
-                5000
-            );
-
-            setInterval(
-                checkQueuePosition,
-                5000
-            );
+            submitting = true;
+            updateButton();
         }
-    </script>
+    );
+
+    // ======================================
+    // START
+    // ======================================
+
+    refreshMeals();
+    updateCountdowns();
+
+    setInterval(
+        updateCountdowns,
+        1000
+    );
+
+    setInterval(
+        refreshMeals,
+        15000
+    );
+
+})();
+</script>
 
 </body>
 </html>

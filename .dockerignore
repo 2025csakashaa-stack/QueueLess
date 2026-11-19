@@ -1,0 +1,37 @@
+
+# Git files
+.git
+.github
+
+# Environment variables and secrets
+.env
+.env.*
+*_private.pem
+vapid_private.pem
+
+# Local database
+database/*.db
+database/*.db-*
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# Backup and test files
+app_backup.py
+app_before_limiter.py
+app_before_secure_tracking.py
+templates/register_backup.html
+templates/register_before_secure_tracking.html
+templates/dashboard_before_meal_boxes.html
+test_qr.png
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
