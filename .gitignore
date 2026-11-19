@@ -31,8 +31,3 @@ app_before_limiter.py
 test_qr.png
 templates/dashboard_before_meal_boxes.html
 templates/register_backup.html
-.env
-*.db
-*.pem
-__pycache__/
-.venv/

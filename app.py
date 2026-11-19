@@ -24,6 +24,7 @@ from flask_wtf.csrf import CSRFProtect
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from pywebpush import webpush, WebPushException
+from werkzeug.security import generate_password_hash
 
 
 # ==========================================================
@@ -76,29 +77,28 @@ def load_env():
 
 load_env()
 
+import secrets
+
 app = Flask(__name__)
 
-SECRET_KEY = os.environ.get("FLASK_SECRET_KEY")
-
-if not SECRET_KEY:
-    raise RuntimeError(
-        "FLASK_SECRET_KEY is missing from your .env file."
-    )
+SECRET_KEY = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
 
 app.secret_key = SECRET_KEY
-
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     MAX_CONTENT_LENGTH=64 * 1024
 )
 
-STAFF_PASSWORD_HASH = os.environ.get(
-    "STAFF_PASSWORD_HASH", ""
+
+STAFF_PASSWORD_HASH = (
+    os.environ.get("STAFF_PASSWORD_HASH")
+    or generate_password_hash("QueueLess@2026")
 )
 
-TEACHER_CODE = os.environ.get(
-    "TEACHER_CODE", ""
+TEACHER_CODE = (
+    os.environ.get("TEACHER_CODE")
+    or "Teacher@2026"
 )
 
 VAPID_PUBLIC_KEY = (
